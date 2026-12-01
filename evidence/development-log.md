@@ -90,3 +90,20 @@ M5 的真实端点兼容性、生成质量、耗时与 PM 文案评分尚待提�
 ### 2026-12-01　M5 官方端点连通性检查
 
 在当前 Cloud 实例执行 `npm run test:e2e:live -- --list`，发现 19 个场景共 57 项。访问 `https://api.openai.com/v1/models` 的无凭据预检在代理 CONNECT 阶段返回 403，curl 退出码 56。为当前实例申请放行 `api.openai.com` 时，Cloud 返回已发布配置不允许该访问。此次真实模型调用 0 次，待环境所有者放行官方端点后再运行 live 验收。
+
+### 2026-12-01　修复 Cloud 默认连接并执行官方模型联调
+
+- 提交 `b940eda` 为服务端 OpenAI SDK 接入实例代理，沿用 TLS 验证、代理排除规则及本机回环直连。项目客户端无需 Node 启动参数，官方 `GET /v1/models` 与独立 Chat 文本生成均返回 HTTP 200。测试覆盖无代理、代理、两种 NO_PROXY 和本机回环，在最低支持版本 Node 22.13 上复查了传输兼容性。
+- 修复 Playwright worker 使用离线端口打开 live 页面的问题。修复前，单场景诊断以 `ERR_CONNECTION_REFUSED` 失败。修复后，页面在 live 端口打开，真实需求解析暴露出官方模型拒绝显式 temperature 的 HTTP 400。
+- 官方模型的 Chat 函数工具对可用推理档位返回 HTTP 400。在该官方端点，行动决策改用 Responses 原生严格函数工具。实际核实两工具同轮返回，解析与直出仍使用所选协议。双协议发送标准 JSON Schema 的可空类型，以免严格解码器强制填写无关字段。保留 System Prompt 原文、发布拦截和 60 秒整轮上限。
+- 官方生成的错误和澄清回复暴露了无关确认值干扰、闲置字段填写错误以及重复复述帧率要求被 C4 拦截的问题。修正缺口归属、字段反馈和改写提示。诊断轮在应用这些修正后由 Playwright 跑完 19/19 个真实场景，退出码 0。
+
+| 最终门禁 | 退出码 | 实测结果 |
+| --- | --- | --- |
+| `npm run etl`、`npm run audit:data` | 均为 0 | 28 款、102 条来源、4 款游戏 8 个档位 |
+| `npm run typecheck` | 0 | 严格类型检查通过 |
+| `npm run test:rules`、`npm run test:agent` | 均为 0 | 46/46、78/78 |
+| `npm run build`、`npm run test:unit`、`npm run test:e2e` | 均为 0 | 生产构建通过、124/124 单测、5/5 离线浏览器测试 |
+| `npm run test:e2e:live -- --workers=4 --fully-parallel --reporter=list,json` | 0 | 官方 `gpt-6.2-sol` 真实执行 19 个场景各 3 遍，57/57 通过，失败、跳过和 R04 均为 0 |
+
+正式验收覆盖 141 个回合，358 次模型请求，token 合计 1,800,122。57 份独立 JSONL 与 Playwright 报告按请求及会话关联，附 6 张真实界面截图。自由文案的人工理解评分尚待 PM 完成。场景清单、延迟、发布拦截与证据位置见[正式 M5 评测](evaluations/2026-12-01_m5-live.md)。

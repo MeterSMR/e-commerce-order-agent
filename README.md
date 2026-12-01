@@ -2,7 +2,7 @@
 
 面向消费电子电商购买前选购决策，帮助用户通过自然语言表达需求，在已接入的商品目录与用途适配依据范围内，获得可信候选并理解不同方案的取舍。
 
-> V1.0 MVP 已实现本地目录导购、三模式 Agent、桌面侧边浮窗与自动化测试。工程文档保留原评审状态。真实模型结果在配置服务端 Key 后由独立的 Playwright 套件采集。
+> V1.0 MVP 已实现本地目录导购、三模式 Agent、桌面侧边浮窗与自动化测试。工程文档保留原评审状态。独立的 Playwright 套件已在官方模型上完成三遍验收。
 
 ## 产品目标与核心能力
 
@@ -89,4 +89,4 @@ Playwright 自行在本机启动服务，离线和真实模型测试分别使用
 
 每轮生成 JSONL Trace，测试按请求核对推荐事实、27 个评测字段及脱敏情况。通过关联的轮次归档到 `evidence/traces/eval-*.jsonl`（可设置 `TRACE_DIR`）。普通会话写入已被 Git 忽略的 `local-*.jsonl`，模拟测试轨迹标记 `mock_llm`。默认关闭原始用户文本，费用在未配置单价时记录为 `null`。首次重复中的推荐、对比、改条件和证据不足页面截图存于 `evidence/screenshots/live/`，与 Trace 共享匿名会话标识，供产品经理按评估方案复核文案。
 
-[本次实测记录](evidence/development-log.md) · [评估方案与用例](docs/05_Evaluation.md) · [服务端配置模板](.env.example)
+[M5 官方模型验收报告](evidence/evaluations/2026-12-01_m5-live.md) · [研发与门禁记录](evidence/development-log.md) · [评估方案与用例](docs/05_Evaluation.md) · [服务端配置模板](.env.example)
