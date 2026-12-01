@@ -2,7 +2,7 @@
 
 面向消费电子电商购买前选购决策，帮助用户通过自然语言表达需求，在已接入的商品目录与用途适配依据范围内，获得可信候选并理解不同方案的取舍。
 
-> 当前状态：Project Brief v1.1 已完成内容编写，文档仍标记为“产品定义待评审”；PRD、Agent Harness、数据工具和评测文档仍为模板或设计草案。仓库已初始化目录，尚未实现可运行 Demo，也没有实测结果。
+> 当前状态：V1.0 核心需求与工程设计文档（`01 Project Brief`、`02 PRD`、`03 Agent Harness`、`04 Data & Tools`、`05 Evaluation`、`07 Spec`）均已完成初稿编写，当前处于待评审/修订状态；`data/` 下 5 份原始只读静态数据已通过 `scripts/audit_v1_data.py` 交叉体检。应用代码、离线 ETL 与自动化测试尚未实现，无应用实测结果。
 
 ## 产品目标与核心能力
 
@@ -26,11 +26,12 @@
 
 | 文档 | 核心问题 | 重点 |
 | --- | --- | --- |
-| [01 Project Brief](docs/01_Project_Brief.md) | Why：为什么做？ | 产品价值、Agent必要性、MVP目标 |
-| **[02 PRD](docs/02_PRD.md)** | **What：产品应该做什么？** | **用户场景、功能需求、Agent对外行为、交互规则** |
-| [03 Agent Harness](docs/03_Agent_Harness.md) | How：Agent如何实现？ | 状态管理、动态规划、行动选择、执行循环 |
-| [04 Data & Tools](docs/04_Data_Tools.md) | With What：依赖什么？ | 商品数据、适配依据、工具契约 |
-| [05 Evaluation](docs/05_Evaluation.md) | How Well：效果怎么样？ | AI效果评测、可靠性、决策合理性、执行效率 |
+| [01 Project Brief](docs/01_Project_Brief.md) | Why：为什么做？ | 产品价值、Agent 必要性、MVP 目标（产品定义待评审） |
+| **[02 PRD](docs/02_PRD.md)** | **What：产品应该做什么？** | **4 款游戏范围、功能规则、侧边浮窗交互与验收标准（修订评审中）** |
+| [03 Agent Harness](docs/03_Agent_Harness.md) | How：Agent 如何实现？ | 交互分流、3 种调用模式、状态管理、发布四道检查与 System Prompt（修订评审中） |
+| [04 Data & Tools](docs/04_Data_Tools.md) | With What：依赖什么？ | 5 份只读源数据、2 份运行时 JSON、2 个只读工具与确定性规则（初稿待评审） |
+| [05 Evaluation](docs/05_Evaluation.md) | How Well：效果怎么样？ | 三层测试、指标分母、B01–B05 红线、U01–U12 / E01–E22 用例与 Trace 字段（初稿待评审） |
+| **[07 Spec](docs/07_Spec.md)** | **Build：如何直接敲代码？** | **依赖与目录、TS 接口、API 契约、OpenAI Schema、920px 浮窗规格、M1–M5 任务与 Codex 红线（初稿待评审）** |
 
 ## 目录导航
 
@@ -48,16 +49,15 @@
 | tests/ | 规则测试与 Agent 场景测试 |
 | evidence/ | 执行轨迹、研发记录、评测结果与演示证据 |
 
-以上代码与数据目录目前为占位，具体能力尚待实现。
+以上代码与测试目录目前为占位，具体能力尚待实现。
 
 ## 当前工作顺序
 
-1. 基于 Project Brief 完成 PRD，明确用户场景、产品行为和验收条件。
-2. 以 PRD 为输入，完善 Agent Harness、数据与工具、评测方案，统一需求、机制与验收口径。
-3. 按开发计划分阶段实现并验证，每个阶段记录实际结果和未解决问题。
-4. 文档逐步完成后，同步更新 README、研发规范和关联设计；草案中的建议参数不作为已确认规格。
+1. 阶段 1 文档（`01`–`05` 与 `07 Spec`）初稿均已就位，待最终评审签收。
+2. 研发编码按 [docs/07_Spec.md](docs/07_Spec.md) 第 6.3 节 `M1–M5` 里程碑与第 8 章门禁顺序推进，并与 [docs/06_Development_Plan.md](docs/06_Development_Plan.md) 阶段验收对齐。
+3. 每个里程碑完成后同步更新本文件能力状态、启动方式与 [evidence/development-log.md](evidence/development-log.md)，真实记录执行命令与测试输出。
 
-拟采用 Next.js + TypeScript；具体依赖和 Agent 框架版本在实现阶段验证并锁定。目前没有 package.json 或启动命令，不能执行 npm run dev。
+技术基线已定为 Next.js（App Router）+ TypeScript + OpenAI 官方服务端 SDK（详见 [docs/07_Spec.md](docs/07_Spec.md)）；具体依赖版本在 M1 实际安装时验证并提交锁文件。目前尚未生成 `package.json` 或应用代码，不能执行 `npm run dev`。
 
 ## 配置与安全
 
