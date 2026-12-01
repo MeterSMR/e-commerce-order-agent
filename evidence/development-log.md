@@ -86,3 +86,7 @@
 在独立安装目录运行 `npm run dev`，浏览器探测主页 HTTP 200，展开宽度为 920px，点击示例后成功填入输入框。生产构建另经本地 HTTP 协议桩验证。Chat Completions 和 Responses 均通过实际 SDK 与 Next.js 服务完成首批推荐、两款对比、重开，依次返回 200、200、200。旧 epoch 请求返回 409。每条流程包含三条脱敏 turn_end，三轮模型调用数依次为 3、1、0。
 
 M5 的真实端点兼容性、生成质量、耗时与 PM 文案评分尚待提供有效服务端 Key 后验收。启动和联调命令见 [README](../README.md)。
+
+### 2026-12-01　M5 官方端点连通性检查
+
+在当前 Cloud 实例执行 `npm run test:e2e:live -- --list`，发现 19 个场景共 57 项。访问 `https://api.openai.com/v1/models` 的无凭据预检在代理 CONNECT 阶段返回 403，curl 退出码 56。为当前实例申请放行 `api.openai.com` 时，Cloud 返回已发布配置不允许该访问。此次真实模型调用 0 次，待环境所有者放行官方端点后再运行 live 验收。
