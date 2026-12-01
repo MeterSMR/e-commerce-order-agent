@@ -34,3 +34,17 @@
   - 6 维适配：4 款游戏全部 8 个档位各有 13 款全 6 维 `PASS` 合格独显本，满足 `02 PRD` 6.1 底线；`ZOL-1295682` 在《无畏契约》最低/推荐档因 Win10 未注明 64 位判 `UNKNOWN`。
 - 测试：已执行 `python3 scripts/audit_v1_data.py`；尚未进入代码实现阶段，无应用或单元测试。
 - 剩余限制：`docs/04_Data_Tools.md` 待评审；`ZOL-2130961` 重量（1.2kg）与刷新率（165Hz）存疑待确认；离线 ETL、`src/tools/`、`src/rules/` 及 `docs/05_Evaluation.md` 待后续推进。
+
+## 2026-11-30 完成 05 Evaluation（V1.0 评估与验收方案）初稿
+
+- 任务：基于 `AGENTS.md`、`docs/02_PRD.md`（v1.0）、`docs/03_Agent_Harness.md`（v0.7）、`docs/04_Data_Tools.md`（V1.0）及 `scripts/audit_v1_data.py` 实测数据边界，重写 `docs/05_Evaluation.md`，替换原 57 行草案。
+- 变更：
+  - 重写 `docs/05_Evaluation.md`（v1.0，状态标为“初稿待评审”），明确 3 层测试分工（`tests/rules/`、`tests/agent/`、`tests/e2e/`）与 `evidence/evaluations/` 分层归档口径，坚持不做固定工作流对照实验。
+  - 钉死 5 大维度指标公式、分母规则（`R01` 与 `R02` 分算、`R04` 单独计执行故障率、`UNKNOWN` 归业务结论 `R02` 不归 `R04`）、V1.0 建议阈值及 `02 PRD` 6.2 阻断项（B01–B05）一票否决规则。
+  - 基于本地真实 28 款 SKU 与 4 款游戏 8 档位数据，编写 L1 规则边界矩阵（`U01–U12`）与 L2/L3 核心场景及机制用例表（`E01–E22`），完整覆盖 `S01–S07`、`H01–H12`、四款游戏真实覆盖底线及区间价 `ZOL-2164760`、条件价 `ZOL-2121879`、Win10 未标 64 位 `ZOL-1295682`、2 款未收录 CPU 轻薄本等边界。
+  - 按 PM 确认口径，取消外部真人盲测，改为由产品经理基于 L3 真实输出按客观核查表开展解释可理解性评审（综合通过率 `≥ 80%`，不以 LLM 自评替代）。
+  - 明确重复运行次数（L3 每条 3 次）、Trace 最小运行记录字段（对齐 Harness 7.1）与回归流程，第 6 章实测区保留空白模板，未编造任何数据。
+- 验证：运行 `python3 scripts/audit_v1_data.py`（退出码 0）二次核对文档引用的全部 `sku_id`、价格、CPU/GPU 分数与游戏适配结论，并与 `02_PRD.md`、`03_Agent_Harness.md`、`04_Data_Tools.md` 完成跨文档术语及编号核对。
+- 测试：纯文档更新，尚未进入代码实现阶段，无应用或单元测试执行记录。
+- 剩余限制：`docs/05_Evaluation.md` 待评审；部分建议阈值（`R01`/`R02`/`R04`、行动决策合理率、耗时 P50/P95 及单任务成本上限）待 PM 最终拍板锁定；后续按 `docs/06_Development_Plan.md` 推进实现与实测。
+
