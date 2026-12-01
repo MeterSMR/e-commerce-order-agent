@@ -1,0 +1,119 @@
+import 'server-only';
+import { z } from 'zod';
+
+const gameId = z.enum(['GAME-01', 'GAME-02', 'GAME-03', 'GAME-04'])
+  .describe('依次对应英雄联盟、无畏契约、原神、黑神话：悟空。范围外游戏用 null。');
+const tierId = z.enum(['min', 'support', 'rec', 'high']);
+const numeric = z.number().positive().nullable();
+
+export const GapSchema = z.enum([
+  'missing_game', 'over_target_budget', 'experience_scope', 'unsupported_tier',
+  'requirement_conflict', 'game_necessity_ambiguity',
+]);
+
+export const ParsedTurnSchema = z.object({
+  intents: z.array(z.enum([
+    'shopping_requirement', 'modify_requirements', 'answer_clarification',
+    'load_more', 'compare_current_batch', 'single_sku_followup', 'ask_data_source',
+    'challenge_result', 'hypothetical_question', 'cancel_comparison', 'end_task',
+    'reset_task', 'ask_capabilities', 'off_topic',
+  ])).min(1),
+  secondary_questions: z.array(z.string()),
+  is_synonym_rephrase: z.boolean(),
+  is_hypothetical_only: z.boolean(),
+  user_refused_clarification: z.boolean().describe('用户明确拒绝补充必要信息、拒绝已提出的降档或坚持无法核验的体验目标时填 true。随便、你定、都行等模糊回答不等于明确拒绝。'),
+  confirmations: z.object({
+    accept_over_target_budget: z.boolean().nullable().describe('用户明确同意超目标预算填 true，明确拒绝填 false，未回答填 null。'),
+    accept_verifiable_experience_scope: z.boolean().nullable().describe('同意只按已收录配置核验填 true，坚持必须保证画质帧率填 false，未回答填 null。'),
+    accept_fallback_tier_game_ids: z.array(gameId),
+  }).strict(),
+  requirement_patch: z.object({
+    budget_action: z.enum(['keep', 'set', 'clear']),
+    budget_kind: z.enum(['hard_max', 'hard_min', 'target', 'preferred_range', 'target_with_hard_max']).nullable()
+      .describe('归约后的预算性质；另加目标金额但原硬上限仍有效时使用 target_with_hard_max。只有明确取消才移除旧边界。'),
+    budget_value_1: numeric.describe('上限、下限、目标或期望区间低端；纯上限和下限均指用户明确要求的边界。'),
+    budget_value_2: numeric.describe('期望区间高端或目标加硬上限中的上限。双硬边界时 budget_kind=hard_max，值1为上限，值2为明确下限。'),
+    budget_preserves_existing_nature: z.boolean().describe('只替换一个金额（如“预算改12000”）而保留之前的预算性质时填 true。'),
+    games_action: z.enum(['keep', 'merge', 'replace', 'clear']),
+    games: z.array(z.object({
+      raw_game_name: z.string().min(1),
+      mapped_game_id: gameId.nullable(),
+      necessity: z.enum(['required', 'optional', 'ambiguous']),
+      requested_tier_raw: z.string().nullable().describe('用户明确指定档位才填原话，没指定时为 null。'),
+      mapped_tier_id: tierId.nullable().describe('仅对应本人要求的档位，不替换为较低档位。原神最低档映射为 support。'),
+    }).strict()),
+    hardware_patch: z.object({
+      min_ram_gb: numeric, clear_ram: z.boolean(),
+      min_storage_gb: numeric, clear_storage: z.boolean(),
+      max_weight_kg: numeric, clear_weight: z.boolean(),
+      min_refresh_hz: numeric, clear_refresh_hz: z.boolean(),
+      screen_size_min_in: numeric, screen_size_max_in: numeric, clear_screen_size: z.boolean(),
+      os_family: z.enum(['windows_11', 'windows_10', 'macos', 'harmonyos']).nullable(), clear_os: z.boolean(),
+    }).strict(),
+    soft_preferences_action: z.enum(['keep', 'merge', 'replace', 'clear']),
+    soft_preferences: z.array(z.object({
+      key: z.enum(['lighter_weight', 'lower_price', 'higher_refresh', 'higher_performance', 'larger_screen', 'smaller_screen', 'brand_preference']),
+      raw_text: z.string(),
+      brand_values: z.array(z.string()).nullable(),
+    }).strict()),
+    mentioned_weight: z.boolean(),
+    mentioned_screen: z.boolean(),
+    experience_target_raw: z.string().nullable().describe('仅硬性体验要求；追问是否能达到时为 null。'),
+    detected_conflict_detail: z.string().nullable().describe('本轮仍存在且需要用户确认的矛盾；明确改条件覆盖旧值不用确认。'),
+  }).strict(),
+  target_reference: z.object({
+    scope: z.enum(['none', 'all_current_batch', 'batch_indices', 'model_names', 'suspected_out_of_batch']),
+    batch_indices_1based: z.array(z.number().int().min(1).max(3)),
+    mentioned_model_names: z.array(z.string()),
+    followup_game_name: z.string().nullable(),
+    followup_game_id: gameId.nullable(),
+    followup_tier_id: tierId.nullable(),
+  }).strict(),
+}).strict();
+
+export type ParsedTurnOutput = z.infer<typeof ParsedTurnSchema>;
+
+const cardCopy = z.object({
+  sku_id: z.string(), highlights: z.array(z.string().min(1)).min(1).max(2),
+  limitations: z.array(z.string().min(1)).max(2),
+}).strict();
+const comparisonCopy = z.object({
+  sku_id: z.string(), drawbacks: z.string().min(1), selection_advice: z.string().min(1),
+}).strict();
+
+export const BatchCopySchema = z.object({cards: z.array(cardCopy).min(1).max(3)}).strict();
+export const ComparisonCopySchema = z.object({items: z.array(comparisonCopy).min(2).max(3)}).strict();
+
+export const SubmitReplyArgsSchema = z.object({
+  reply_kind: z.enum(['recommendation', 'comparison', 'qa_answer', 'unable_to_recommend']),
+  card_copies: z.array(cardCopy).nullable(),
+  comparison_copies: z.array(comparisonCopy).nullable(),
+  unable_detail: z.object({
+    reason_category: z.enum(['no_match', 'insufficient_requirements', 'conflict', 'insufficient_evidence', 'out_of_scope', 'clarification_exhausted']),
+    title: z.string().min(1), explanation: z.string().min(1),
+    next_steps: z.array(z.string().min(1)).min(1).max(4),
+  }).strict().nullable(),
+  answer_text: z.string().nullable(),
+}).strict();
+
+export const QueryProductsArgsSchema = z.object({
+  requirement_revision: z.number().int().nonnegative(),
+  mode: z.enum(['catalog_all', 'by_sku_ids']),
+  sku_ids: z.array(z.string()).nullable(),
+  include_sources: z.boolean(),
+}).strict();
+export const QueryGameRulesArgsSchema = z.object({
+  requirement_revision: z.number().int().nonnegative(),
+  queries: z.array(z.object({game_id: z.string(), tier_id: z.string().nullable()}).strict()).min(1),
+}).strict();
+export const AskClarificationArgsSchema = z.object({
+  question: z.string().min(1), target_gap: GapSchema,
+}).strict();
+export const ActionSchemas = {
+  query_products: QueryProductsArgsSchema,
+  query_game_rules: QueryGameRulesArgsSchema,
+  ask_clarification: AskClarificationArgsSchema,
+  submit_reply: SubmitReplyArgsSchema,
+};
+export type ActionName = keyof typeof ActionSchemas;
+export type SubmitReplyArgs = z.infer<typeof SubmitReplyArgsSchema>;

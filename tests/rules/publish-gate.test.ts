@@ -1,0 +1,183 @@
+import { expect, it } from 'vitest';
+import type { ChatTurnResponse, ParsedTurnOutput } from '@/lib/types';
+import { runPublishGate, type GateInput } from '@/rules/publish-gate';
+import { resolveNaturalLanguageCompare, validateUiCompare } from '@/rules/compare-validator';
+import { evaluateCatalogQualification } from '@/rules/qualification';
+import { buildConditionSummaryVM, buildComparisonTableVM, buildRecommendationBatchVM } from '@/rules/view-model';
+import { games, needs, product, products, productsById, tiers } from './fixtures';
+
+function proposal(): GateInput {
+  const req = needs();
+  const q = evaluateCatalogQualification(products, req, tiers, games);
+  const ids = ['ZOL-2137392', 'ZOL-2137416', 'ZOL-2139966'];
+  const batch = buildRecommendationBatchVM({ batchSkuIds: ids, batchIndex: 1, totalQualifiedCount: 8, hasMore: true,
+    productsById, evaluations: q.evaluations, req, cardCopies: ids.map(sku_id => ({ sku_id, highlights: ['满足当前游戏配置要求。'], limitations: [] })) });
+  const response: ChatTurnResponse = {
+    request_id: 'test', session_id: 'test', session_epoch: 1, requirement_revision: 1, ui_badge: 'idle', response_kind: 'recommendation',
+    assistant_text: null, recommendation_batch: batch, comparison_table: null, execution_error: null, unable_to_recommend: null,
+    condition_summary: buildConditionSummaryVM(req, false), preserve_current_batch: false,
+    price_disclaimer: { visible: true, captured_at: '2026-11-05', text: '历史参考价（2026-11-05 采集）' },
+  };
+  return { response, expectedSkuIds: ids, copySkuIds: ids, products,
+    session: { evaluations: q.evaluations, pending_confirmations: [], requirements: req, current_batch_sku_ids: [], shown_sku_ids: [],
+      clarification_used: 0, ranked_qualified_sku_ids: ids } };
+}
+
+function rejected(input: GateInput, stage: string, code: string) {
+  const result = runPublishGate(input);
+  expect(result.passed).toBe(false);
+  expect(result.violations).toContainEqual({ stage, code, message: expect.any(String) });
+}
+
+it('T-L1-10 U11 C1 checks qualification, revision, current batch, exclusion history and confirmation', () => {
+  const ok = proposal();
+  expect(runPublishGate(ok)).toEqual({ passed: true, violations: [] });
+  for (const status of ['FAIL', 'UNKNOWN'] as const) {
+    const input = proposal();
+    input.session.evaluations[input.expectedSkuIds[0]!]!.overall_status = status;
+    rejected(input, 'C1', 'INELIGIBLE_BATCH');
+  }
+  const input = proposal();
+  input.session.evaluations[input.expectedSkuIds[0]!]!.evaluated_at_revision = 0;
+  rejected(input, 'C1', 'INELIGIBLE_BATCH');
+  ok.session.shown_sku_ids.push(ok.expectedSkuIds[0]!);
+  rejected(ok, 'C1', 'INELIGIBLE_BATCH');
+  for (const type of ['over_target_budget', 'experience_scope', 'unsupported_tier'] as const) {
+    const example = proposal();
+    example.session.pending_confirmations = [{ id: 't', type, summary: '待确认', blocking_r01: true }];
+    rejected(example, 'C1', 'PENDING_CONFIRMATION');
+  }
+});
+
+it('T-L1-10 U11 C2 rejects missing or duplicate copies and changed program facts', () => {
+  const input = proposal();
+  rejected({ ...input, copySkuIds: input.expectedSkuIds.slice(1) }, 'C2', 'COPY_SKU_MISMATCH');
+  rejected({ ...input, copySkuIds: [...input.expectedSkuIds.slice(1), input.expectedSkuIds[1]!] }, 'C2', 'COPY_SKU_MISMATCH');
+  input.response.recommendation_batch!.cards[0]!.price_label = '¥1';
+  rejected(input, 'C2', 'FACT_MISMATCH');
+});
+
+it('T-L1-10 U12 C3 checks single-card scores and price notices', () => {
+  const input = proposal();
+  input.response.recommendation_batch!.cards[0]!.limitations = ['性能分很高'];
+  rejected(input, 'C3', 'CARD_SCORE');
+  input.response.price_disclaimer.visible = false;
+  rejected(input, 'C3', 'MISSING_PRICE_DISCLAIMER');
+});
+
+it.each([
+  ['PASS', 'INTERNAL_CODE'], ['UNKNOWN', 'INTERNAL_CODE'], ['R02', 'INTERNAL_CODE'], ['R01', 'INTERNAL_CODE'],
+  ['ZOL-2137392', 'INTERNAL_CODE'], ['cpu_mark', 'INTERNAL_BENCHMARK_FIELD'],
+  ['https://example.org', 'UNREQUESTED_URL'], ['实时价', 'PROHIBITED_MARKETING_OR_FPS'],
+  ['稳 60 帧', 'PROHIBITED_MARKETING_OR_FPS'], ['保证60帧', 'PROHIBITED_MARKETING_OR_FPS'],
+  ['全市场最优', 'PROHIBITED_MARKETING_OR_FPS'], ['Apple A18 Pro (MacBook Neo)', 'BACKEND_MAPPING_NAME_LEAK'],
+  ['OPENAI_API_KEY', 'SECRET_OR_STACK'],
+])('T-L1-10 U12 C4 rejects %s', (text, code) => {
+  const input = proposal();
+  input.response.recommendation_batch!.cards[0]!.highlights = [text];
+  rejected(input, 'C4', code);
+});
+
+it('C4 rejects multiple clarification questions and unverified requested URLs', () => {
+  const input = proposal();
+  input.response.recommendation_batch = null;
+  input.response.response_kind = 'clarification';
+  input.response.assistant_text = '玩什么？多少预算？';
+  rejected(input, 'C4', 'BUNDLED_QUESTION');
+  input.response.assistant_text = '主要玩哪个游戏？';
+  input.session.clarification_used = 3;
+  rejected(input, 'C1', 'CLARIFICATION_LIMIT');
+  input.response.response_kind = 'qa_answer';
+  input.allowUrls = true;
+  const url = product('2137392').sources[0]!.source_url;
+  input.response.assistant_text = '参数来源：' + url + '。';
+  expect(runPublishGate(input).passed).toBe(true);
+  input.response.assistant_text = url + '/unknown';
+  rejected(input, 'C4', 'UNREQUESTED_URL');
+});
+
+it('T-L1-04 U03/E18 outputs conditional price verbatim, scores only in comparisons, optional display rows', () => {
+  const req = needs();
+  req.mentioned_attributes = { weight: true, screen: false };
+  const ids = ['ZOL-2121879', 'ZOL-2173486'];
+  const common = { productsById, evaluations: {}, req };
+  const card = buildRecommendationBatchVM({ ...common, batchSkuIds: ids, batchIndex: 1, totalQualifiedCount: 2,
+    hasMore: false, cardCopies: [] }).cards[0]!;
+  expect(card.price_condition_note).toBe('北京 星辰灰6099，极光绿/月光白6299');
+  expect(card.specs.weight).toBeDefined();
+  expect(card.specs.screen).toBeUndefined();
+  const table = buildComparisonTableVM({ ...common, skuIds: ids, comparisonCopies: ids.map(sku_id => ({ sku_id, selection_advice: '结合预算选择', drawbacks: '—' })) });
+  expect(table.rows.find(r => r.key === 'price')!.values[0]).toContain(card.price_condition_note);
+  expect(table.rows.find(r => r.key === 'cpu')!.values[1]).toContain('暂无法比较');
+  expect(table.rows.at(-1)?.key).toBe('selection_advice');
+  expect(table.rows.map(r => r.key)).not.toContain('game_suitability');
+  expect(table.footer_note).toBe('性能分越高综合性能越强，仅供参考；配置达标不代表实际画质与帧率表现。');
+});
+
+it('validates UI and natural-language comparison targets including mixed or stale references', () => {
+  const ids = proposal().expectedSkuIds;
+  const ref: ParsedTurnOutput['target_reference'] = { scope: 'batch_indices', batch_indices_1based: [1, 2], mentioned_model_names: [],
+    followup_game_id: null, followup_tier_id: null, followup_game_name: null };
+  expect(validateUiCompare([ids[0]!, ids[0]!], ids).kind).toBe('invalid_count');
+  expect(resolveNaturalLanguageCompare(ref, ids, productsById)).toEqual({ kind: 'valid_compare', sku_ids: ids.slice(0, 2) });
+  expect(resolveNaturalLanguageCompare({ ...ref, scope: 'all_current_batch' }, ids.slice(0, 1), productsById)).toEqual({ kind: 'single_sku_fallback', sku_id: ids[0] });
+  expect(resolveNaturalLanguageCompare({ ...ref, mentioned_model_names: ['ROG 25999'] }, ids, productsById).kind).toBe('out_of_batch_rejected');
+});
+
+
+it('B01/B02 also rejects a model-supplied out-of-batch SKU before publication', () => {
+  const input = proposal();
+  input.copySkuIds = [...input.expectedSkuIds.slice(1), 'ZOL-2122122'];
+  rejected(input, 'C1', 'INELIGIBLE_BATCH');
+});
+
+it('B02/C4 checks extracted labels and permits official model strings containing mapping substrings', () => {
+  const input = proposal();
+  const sku = product('2137416');
+  input.response.recommendation_batch!.cards[0]!.highlights = [sku.specs.gpu_model + '，' + sku.specs.cpu_model];
+  expect(runPublishGate(input).passed).toBe(true);
+  input.response.condition_summary.required_games.push('UNKNOWN');
+  rejected(input, 'C4', 'INTERNAL_CODE');
+  input.session.requirements.games[0] = { ...input.session.requirements.games[0]!, game_id: null, raw_game_name: 'OPENAI_API_KEY' };
+  input.session.requirements.soft_preferences.push({ raw_text: 'R01', key: 'lower_price', priority: 1 });
+  const summary = buildConditionSummaryVM(input.session.requirements, false);
+  expect(JSON.stringify(summary)).not.toMatch(/OPENAI_API_KEY|R01/);
+});
+
+it('C1 clarification cap also applies to a question disguised as a QA answer', () => {
+  const input = proposal();
+  input.session.clarification_used = 3;
+  input.response.response_kind = 'qa_answer';
+  input.response.recommendation_batch = null;
+  input.response.assistant_text = '能否告诉我你的预算？';
+  rejected(input, 'C1', 'CLARIFICATION_LIMIT');
+});
+
+it('C1/C3/C4 verifies comparison membership, fixed footer and column count', () => {
+  const input = proposal();
+  input.session.current_batch_sku_ids = [...input.expectedSkuIds];
+  input.response.recommendation_batch = null;
+  input.response.response_kind = 'comparison';
+  const table = buildComparisonTableVM({
+    skuIds: input.expectedSkuIds, evaluations: input.session.evaluations, req: input.session.requirements, productsById,
+    comparisonCopies: input.expectedSkuIds.map(sku_id => ({ sku_id, drawbacks: '—', selection_advice: '结合预算选择' })),
+  });
+  input.response.comparison_table = table;
+  expect(runPublishGate(input).passed).toBe(true);
+  Object.assign(table, {footer_note:'无'});
+  rejected(input, 'C3', 'MISSING_COMPARISON_NOTE');
+  input.session.current_batch_sku_ids.pop();
+  rejected(input, 'C1', 'INVALID_COMPARE');
+  table.columns.length = 1;
+  rejected(input, 'C4', 'COLUMN_COUNT');
+});
+
+it('C3 checks condition-price disclosure and C4 caps cards at three', () => {
+  const input = proposal();
+  const batch = input.response.recommendation_batch!;
+  const original = product('2137392');
+  input.products = input.products.map(p => p === original ? {...p, price: {...p.price, price_conditions:'地区条件'}} : p);
+  rejected(input, 'C3', 'MISSING_PRICE_CONDITION');
+  batch.cards.push(batch.cards[0]!);
+  rejected(input, 'C4', 'CARD_COUNT');
+});

@@ -1,0 +1,221 @@
+import 'server-only';
+import { z } from 'zod';
+import type { UnableToRecommendVM } from '@/lib/types';
+import { resolveNaturalLanguageCompare } from '@/rules/compare-validator';
+import { sliceNextBatch } from '@/rules/ranking';
+import {
+  ActionSchemas, AskClarificationArgsSchema, QueryGameRulesArgsSchema, QueryProductsArgsSchema,
+  SubmitReplyArgsSchema, type ActionName, type ParsedTurnOutput,
+} from './schemas';
+import { asksSources, buildWriteContext, makeResponse, productIndex, relevantRules, ruleStats, sourceUrls, type TurnRuntime } from './context-builder';
+import { isRead, neededRules, prepareQuery, refreshQualification, ruleKey, runQueries, updateAdhoc } from './mode2-data';
+import { batchDraft, compareDraft, publish, RejectedAction } from './publication';
+
+type ReplyKind = z.infer<typeof SubmitReplyArgsSchema>['reply_kind'] | 'clarification' | 'query';
+type Reason = UnableToRecommendVM['reason_category'];
+const capabilities = '本版本支持核验《英雄联盟》《无畏契约》《原神》和《黑神话：悟空》的已收录配置档位。';
+
+function classify(rt: TurnRuntime, parsed: ParsedTurnOutput): { kind: 'shopping' | 'comparison' | 'qa'; ids: string[]; hint: string } {
+  const { session } = rt;
+  const preserved = session.current_batch_sku_ids.length > 0 && !rt.changedFields.length;
+  const shopping = !parsed.is_hypothetical_only && !(preserved && parsed.is_synonym_rephrase) &&
+    (rt.changedFields.length > 0 || parsed.intents.some(i => ['shopping_requirement', 'modify_requirements', 'answer_clarification'].includes(i)));
+  const unchangedShopping = preserved && shopping && !session.pending_confirmations.length;
+  if (shopping && !unchangedShopping) return { kind: 'shopping', ids: [], hint: '' };
+
+  if (parsed.intents.includes('compare_current_batch') || parsed.intents.includes('single_sku_followup') ||
+      parsed.intents.includes('ask_data_source') || parsed.intents.includes('challenge_result')) {
+    const ref = parsed.target_reference;
+    if (!parsed.intents.includes('compare_current_batch') && ref.mentioned_model_names.length === 1 && !ref.batch_indices_1based.length) {
+      const name = ref.mentioned_model_names[0]!.trim().toLowerCase();
+      const matches = session.products.filter(p => p.sku_id.toLowerCase() === name || p.model_name.toLowerCase() === name);
+      if (matches.length === 1) return { kind: 'qa', ids: [matches[0]!.sku_id], hint: '只核验用户点名的具体配置。' };
+      if (/^zol-\d+$/.test(name)) return { kind: 'qa', ids: [name.toUpperCase()], hint: '在目录中核验该编号。没有记录时说明未收录。' };
+    }
+    const target = resolveNaturalLanguageCompare(ref, session.current_batch_sku_ids, productIndex(session));
+    if (target.kind === 'valid_compare') {
+      if (parsed.intents.includes('compare_current_batch')) return { kind: 'comparison', ids: target.sku_ids, hint: '' };
+      return { kind: 'qa', ids: target.sku_ids, hint: '仅引用当前批的已核实配置及来源。' };
+    }
+    if (target.kind === 'single_sku_fallback') return { kind: 'qa', ids: [target.sku_id], hint: '仅分析所指单款。' };
+    return { kind: 'qa', ids: [], hint: '只能比较当前批次内明确指定的机型，不能替换或补足。' };
+  }
+  return { kind: 'qa', ids: [], hint: preserved ? '当前选购条件与展示结果保持有效。' : '' };
+}
+
+function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
+  const { session } = rt;
+  const intent = classify(rt, parsed);
+  const shopping = intent.kind === 'shopping';
+  const needs = neededRules(rt, parsed, shopping, intent.ids);
+  let unread = needs.filter(q => !isRead(rt, q));
+  if (shopping) refreshQualification(rt, unread, forceEval);
+  else updateAdhoc(rt, intent.ids, needs);
+  const stats = ruleStats(session);
+  const evaluated = session.catalog_loaded && session.evaluations_revision === session.requirements.requirement_revision &&
+    Object.keys(session.evaluations).length === session.products.length;
+  if (shopping && evaluated && !stats.hard_pass_count) unread = [];
+  const pending = session.pending_confirmations.filter(g => g.blocking_r01);
+  const unsupported = shopping && session.requirements.games.some(g => g.necessity === 'required' && !g.game_id);
+  // Confirm an unavailable tier against the read-only source before presenting a fallback.
+  const verifyTier = shopping && unread.some(q => session.requirements.games.some(g =>
+    g.game_id === q.game_id && g.necessity === 'required' && !g.tier_supported));
+  const refused = parsed.user_refused_clarification || parsed.confirmations.accept_over_target_budget === false ||
+    parsed.confirmations.accept_verifiable_experience_scope === false;
+  let expected: ReplyKind = intent.kind === 'comparison' ? 'comparison' : 'qa_answer';
+  let reason: Reason | null = null;
+  let ids = intent.ids;
+  if (shopping) {
+    if (unsupported) reason = 'out_of_scope';
+    else if (pending.length && (refused || session.clarification_used >= 3)) {
+      reason = session.clarification_used >= 3 ? 'clarification_exhausted' : pending.some(g => g.type === 'requirement_conflict') ? 'conflict'
+        : pending.some(g => g.type === 'experience_scope' || g.type === 'unsupported_tier') ? 'out_of_scope' : 'insufficient_requirements';
+    } else if (verifyTier) expected = 'query';
+    else if (pending.length) expected = 'clarification';
+    else if (!session.catalog_loaded || unread.length || !evaluated) expected = 'query';
+    else if (!session.ranked_qualified_sku_ids.length) reason = stats.unknown_candidate_count > 0 ? 'insufficient_evidence' : 'no_match';
+    else expected = 'recommendation';
+    if (reason) expected = 'unable_to_recommend';
+    ids = sliceNextBatch(session.ranked_qualified_sku_ids, session.shown_sku_ids).batchSkuIds;
+  } else if (unread.length) {
+    expected = 'query';
+  }
+  const knownIds = productIndex(session);
+  const missingProducts = intent.ids.filter(id => !knownIds.has(id) && !session.confirmed_missing_keys.includes('sku:' + id));
+  const lookupSku = !shopping && !session.catalog_loaded && missingProducts.length > 0;
+  if (lookupSku) expected = 'query';
+  const allowed: ActionName[] = [];
+  const canQuery = !reason && !(pending.some(p => p.type === 'missing_game') && shopping);
+  if (canQuery && !verifyTier && ((shopping && !session.catalog_loaded) || lookupSku)) allowed.push('query_products');
+  if (canQuery && unread.length) allowed.push('query_game_rules');
+  if (expected === 'clarification' && session.clarification_used < 3) allowed.push('ask_clarification');
+  allowed.push('submit_reply');
+  return { expected, reason, ids, missingProducts, hint: intent.hint, shopping, needs, unread, allowed, stats };
+}
+
+type Plan = ReturnType<typeof plan>;
+
+function decisionContext(rt: TurnRuntime, p: Plan, parsed: ParsedTurnOutput, feedback: string | null) {
+  const { session } = rt;
+  const rules = relevantRules(session, parsed);
+  return {
+    ...buildWriteContext(session, p.ids.filter(id => session.products.some(product => product.sku_id === id)), asksSources(parsed)),
+    target_sku_ids: p.ids, unread_sku_ids: p.missingProducts,
+    message: rt.req.action === 'message' ? rt.req.text : session.history.filter(h => h.role === 'user').at(-1)?.text,
+    parsed_turn: parsed, catalog_loaded: session.catalog_loaded, pending_confirmations: session.pending_confirmations,
+    clarification_remaining: 3 - session.clarification_used, rule_statistics: p.stats,
+    unread_game_rules: p.unread, loaded_game_rule_keys: session.loaded_game_rule_keys,
+    confirmed_missing: session.confirmed_missing_keys,
+    adhoc_results: p.shopping ? [] : p.ids.flatMap(id => p.needs.flatMap(q => {
+      const check = session.adhoc_game_checks[id + ':' + ruleKey(q)];
+      return check ? [check.result] : [];
+    })),
+    ...(asksSources(parsed) ? { game_sources: rules.flatMap(t => t.sources) } : {}),
+    expected_reply: p.expected, expected_reason: p.reason, target_hint: p.hint, allowed_actions: p.allowed, feedback,
+  };
+}
+
+function submit(rt: TurnRuntime, p: Plan, parsed: ParsedTurnOutput, args: z.infer<typeof SubmitReplyArgsSchema>) {
+  const kind = args.reply_kind;
+  if ((kind !== 'recommendation' && args.card_copies !== null) || (kind !== 'comparison' && args.comparison_copies !== null) ||
+      (kind !== 'unable_to_recommend' && args.unable_detail !== null) || (kind !== 'qa_answer' && args.answer_text !== null)) {
+    throw new RejectedAction('仅填写当前回复类型允许的文案字段。');
+  }
+  if (kind === 'recommendation') {
+    if (!p.shopping || !args.card_copies || !rt.session.catalog_loaded || p.unread.length) {
+      throw new RejectedAction('推荐前须按有效需求查全商品和相关配置档位，并通过资格核验。', 'recommendation_before_validation');
+    }
+    if (p.expected !== kind && p.expected !== 'clarification') throw new RejectedAction('当前没有可发布的合格批次。');
+    const draft = batchDraft(rt, p.ids, args.card_copies);
+    if (parsed.intents.includes('ask_capabilities') || parsed.secondary_questions.some(q => /支持.{0,8}游戏|哪些游戏/.test(q))) draft.assistant_text = capabilities;
+    return publish(rt, draft, p.ids, args.card_copies.map(c => c.sku_id));
+  }
+  if (kind !== p.expected) throw new RejectedAction('所选回复不符合当前核验状态，请参考 expected_reply。', 'incompatible_reply_kind');
+  if (kind === 'comparison') {
+    if (!args.comparison_copies) throw new RejectedAction('请为每个所选机型提供对比文案。');
+    return publish(rt, compareDraft(rt, p.ids, args.comparison_copies), p.ids, args.comparison_copies.map(c => c.sku_id));
+  }
+  const draft = makeResponse(rt, kind);
+  if (kind === 'unable_to_recommend') {
+    if (!args.unable_detail || args.unable_detail.reason_category !== p.reason) throw new RejectedAction('无法推荐原因必须与核验结果一致。', 'wrong_reason_category');
+    draft.unable_to_recommend = args.unable_detail;
+  } else {
+    if (!args.answer_text?.trim()) throw new RejectedAction('请提供针对本轮问题的简短回答。');
+    draft.assistant_text = args.answer_text;
+  }
+  const allowedUrls = asksSources(parsed) ? sourceUrls(rt.session.products, relevantRules(rt.session, parsed), p.ids) : undefined;
+  return publish(rt, draft, p.ids, undefined, allowedUrls);
+}
+
+const callsSchema = z.array(z.object({ name: z.string(), arguments: z.unknown() }).strict()).nonempty();
+const known = (name: string): name is ActionName => Object.hasOwn(ActionSchemas, name);
+
+export async function runMode2ActionLoop(rt: TurnRuntime, parsed: ParsedTurnOutput) {
+  let feedback: string | null = null;
+  let refresh = false;
+  let duplicateCount = 0;
+  for (let step = 1; step <= rt.config.MAX_ACTION_STEPS; step++) {
+    rt.assertActive();
+    const p = plan(rt, parsed, refresh);
+    refresh = false;
+    if (duplicateCount > rt.config.MAX_DUPLICATE_QUERY_INTERCEPTS) p.allowed = p.allowed.filter(name => !name.startsWith('query_'));
+    const raw = await rt.call('decide', decisionContext(rt, p, parsed, feedback), p.allowed);
+    rt.assertActive();
+    const result = callsSchema.safeParse(raw);
+    const names = result.success ? result.data.map(c => known(c.name) ? c.name : 'unknown_action') : [];
+    rt.event('mode2_step', { step, actions: names });
+    let action = 'model_output';
+    try {
+      if (!result.success) throw new RejectedAction('请仅通过提供的工具选择行动。', 'invalid_action_format');
+      const calls = result.data;
+      const terminal = calls.find(c => c.name === 'ask_clarification' || c.name === 'submit_reply');
+      if (terminal && calls.length !== 1) {
+        action = terminal.name;
+        throw new RejectedAction('禁止同轮查询并提交，且每轮只能有一个终结动作。', 'mixed_actions');
+      }
+      const prepared = [];
+      const seen = new Set<string>();
+      for (const call of calls) {
+        action = known(call.name) ? call.name : 'unknown_action';
+        if (!known(call.name) || !p.allowed.includes(call.name)) {
+          const cached = action === 'query_products' && rt.session.catalog_loaded ||
+            action === 'query_game_rules' && p.needs.length > 0 && p.needs.every(q => isRead(rt, q));
+          if (cached) {
+            duplicateCount++;
+            rt.event('tool_call', { tool: action, status: 'cached' });
+          }
+          throw new RejectedAction('该动作不可用。请使用当前 allowed_actions 并复用已有结果。',
+            cached ? 'query_cached' : action === 'ask_clarification' ? 'clarification_unavailable' : 'unavailable_action');
+        }
+        switch (call.name) {
+          case 'submit_reply':
+            return submit(rt, p, parsed, SubmitReplyArgsSchema.parse(call.arguments));
+          case 'ask_clarification': {
+            const args = AskClarificationArgsSchema.parse(call.arguments);
+            if (p.expected !== 'clarification' || !rt.session.pending_confirmations.some(g => g.type === args.target_gap)) {
+              throw new RejectedAction('请仅对尚未确认的关键缺口提问。');
+            }
+            const draft = makeResponse(rt, 'clarification');
+            draft.assistant_text = args.question;
+            return publish(rt, draft, []);
+          }
+          case 'query_products':
+            prepared.push(prepareQuery(rt, { name: call.name, args: QueryProductsArgsSchema.parse(call.arguments) }, p.unread, seen, p.ids, p.shopping));
+            break;
+          case 'query_game_rules':
+            prepared.push(prepareQuery(rt, { name: call.name, args: QueryGameRulesArgsSchema.parse(call.arguments) }, p.unread, seen, p.ids, p.shopping));
+            break;
+        }
+      }
+      await runQueries(rt, prepared);
+      refresh = true;
+      feedback = null;
+    } catch (error) {
+      if (!(error instanceof RejectedAction || error instanceof z.ZodError)) throw error;
+      feedback = error instanceof z.ZodError ? '所选动作参数结构不符，需求已锁定，请按该工具 Schema 提交。' : error.message;
+      rt.event('action_intercept', { step, action, reason: error instanceof z.ZodError ? 'invalid_arguments' : error.code });
+      rt.correct(feedback);
+    }
+  }
+  throw new Error('GATE_EXHAUSTED');
+}

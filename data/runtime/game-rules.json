@@ -1,0 +1,520 @@
+{
+  "meta": {
+    "schema_version": "1.0",
+    "rules_version": "V1.0",
+    "confirmed_at": "2026-11-09",
+    "supported_game_count": 4,
+    "supported_tier_count": 8,
+    "generated_at": "2026-12-01T02:38:25Z"
+  },
+  "games": [
+    {
+      "game_id": "GAME-01",
+      "game_name": "英雄联盟",
+      "aliases": [
+        "英雄联盟",
+        "LOL",
+        "League of Legends",
+        "撸啊撸"
+      ],
+      "platform": "腾讯国服 PC",
+      "default_tier_id": "min",
+      "default_tier_note": "未指定时采用已收录的最低配置。",
+      "tiers": [
+        {
+          "tier_id": "min",
+          "tier_name": "最低配置（可用）",
+          "requirements": {
+            "os_min": "win10_64",
+            "require_dgpu": true,
+            "cpu_mark_min": 4929,
+            "cpu_branches": [
+              {
+                "raw_model": "Intel Core i5-4460",
+                "cpu_mark": 4929,
+                "source": "passmark_desktop_20261125",
+                "is_project_proxy": false
+              }
+            ],
+            "g3d_mark_min": 3900,
+            "gpu_branches": [
+              {
+                "raw_model": "NVIDIA GeForce GTX 750 Ti",
+                "g3d_mark": 3900,
+                "reference_type": "desktop_dgpu",
+                "selected": true
+              }
+            ],
+            "vram_gb_min": 1.0,
+            "ram_gb_min": 4.0,
+            "storage_gb_min": 30.0
+          },
+          "project_adopted_notes": [
+            "最低档 Win11 由 WeGame 国内版补证"
+          ],
+          "advisory_notes": [
+            "官方另列 SSE2，目录未采集，仅作提示。",
+            "配置达标不代表实际画质与帧率保证。"
+          ],
+          "sources": [
+            {
+              "source_id": "CN-LOL",
+              "page_title": "官网下载中心：游戏所需配置介绍",
+              "url": "https://lol.qq.com/download.shtml",
+              "verified_at": "2026-11-06"
+            },
+            {
+              "source_id": "CN-LOL-WG",
+              "page_title": "WeGame商品页：最低配置",
+              "url": "https://www.wegame.com.cn/store/26/lol",
+              "verified_at": "2026-11-06"
+            }
+          ]
+        },
+        {
+          "tier_id": "rec",
+          "tier_name": "推荐配置（流畅）",
+          "requirements": {
+            "os_min": "win10_64",
+            "require_dgpu": true,
+            "cpu_mark_min": 12093,
+            "cpu_branches": [
+              {
+                "raw_model": "Intel Core i5-10400F",
+                "cpu_mark": 12093,
+                "source": "passmark_desktop_20261125",
+                "is_project_proxy": false
+              }
+            ],
+            "g3d_mark_min": 11612,
+            "gpu_branches": [
+              {
+                "raw_model": "NVIDIA GeForce GTX 1660",
+                "g3d_mark": 11612,
+                "reference_type": "desktop_dgpu",
+                "selected": true
+              }
+            ],
+            "vram_gb_min": 3.0,
+            "ram_gb_min": 8.0,
+            "storage_gb_min": 30.0
+          },
+          "project_adopted_notes": [
+            "项目采用 8GB 内存（2026-11-09确认）"
+          ],
+          "advisory_notes": [
+            "官方另列 SSE4，目录未采集，仅作提示。",
+            "配置达标不代表实际画质与帧率保证。"
+          ],
+          "sources": [
+            {
+              "source_id": "CN-LOL",
+              "page_title": "官网下载中心：游戏所需配置介绍",
+              "url": "https://lol.qq.com/download.shtml",
+              "verified_at": "2026-11-06"
+            },
+            {
+              "source_id": "CN-LOL-WG",
+              "page_title": "WeGame商品页：最低配置",
+              "url": "https://www.wegame.com.cn/store/26/lol",
+              "verified_at": "2026-11-06"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "game_id": "GAME-02",
+      "game_name": "无畏契约",
+      "aliases": [
+        "无畏契约",
+        "瓦罗兰特",
+        "Valorant",
+        "瓦"
+      ],
+      "platform": "腾讯国服 PC",
+      "default_tier_id": "min",
+      "default_tier_note": "未指定时采用已收录的最低配置。",
+      "tiers": [
+        {
+          "tier_id": "min",
+          "tier_name": "最低配置",
+          "requirements": {
+            "os_min": "win10_64",
+            "require_dgpu": true,
+            "cpu_mark_min": 1565,
+            "cpu_branches": [
+              {
+                "raw_model": "Intel Core i3-540",
+                "cpu_mark": 1565,
+                "source": "passmark_desktop_20261125",
+                "is_project_proxy": false
+              },
+              {
+                "raw_model": "AMD Athlon 200GE",
+                "cpu_mark": 4098,
+                "source": "passmark_desktop_20261125",
+                "is_project_proxy": false
+              }
+            ],
+            "g3d_mark_min": 339,
+            "gpu_branches": [
+              {
+                "raw_model": "Intel HD 4000",
+                "g3d_mark": 339,
+                "reference_type": "integrated",
+                "selected": true
+              },
+              {
+                "raw_model": "AMD Radeon R5 200",
+                "g3d_mark": null,
+                "reference_type": null,
+                "selected": false
+              }
+            ],
+            "vram_gb_min": 1.0,
+            "ram_gb_min": 4.0,
+            "storage_gb_min": 59.4
+          },
+          "project_adopted_notes": [
+            "存储项目采用 59.4GB；官方 GPU 双分支均为核显/入门显卡"
+          ],
+          "advisory_notes": [
+            "官方另列 SSE4.2 或 AVX，目录未采集，仅作提示。",
+            "配置达标不代表实际画质与帧率保证。"
+          ],
+          "sources": [
+            {
+              "source_id": "CN-VAL",
+              "page_title": "官网下载页：电脑配置需求",
+              "url": "https://val.qq.com/download.html",
+              "verified_at": "2026-11-06"
+            },
+            {
+              "source_id": "CN-VAL-WG",
+              "page_title": "WeGame商品页：最低配置",
+              "url": "https://www.wegame.com.cn/store/2001715/VALORANT",
+              "verified_at": "2026-11-06"
+            }
+          ]
+        },
+        {
+          "tier_id": "rec",
+          "tier_name": "推荐配置",
+          "requirements": {
+            "os_min": "win10_64",
+            "require_dgpu": true,
+            "cpu_mark_min": 3391,
+            "cpu_branches": [
+              {
+                "raw_model": "Intel Core i3-4150",
+                "cpu_mark": 3391,
+                "source": "passmark_desktop_20261125",
+                "is_project_proxy": false
+              },
+              {
+                "raw_model": "AMD Ryzen 3 1200",
+                "cpu_mark": 6270,
+                "source": "passmark_desktop_20261125",
+                "is_project_proxy": false
+              }
+            ],
+            "g3d_mark_min": 820,
+            "gpu_branches": [
+              {
+                "raw_model": "NVIDIA GeForce GT 730",
+                "g3d_mark": 820,
+                "reference_type": "desktop_dgpu",
+                "selected": true
+              },
+              {
+                "raw_model": "AMD Radeon R7 240",
+                "g3d_mark": 896,
+                "reference_type": "desktop_dgpu",
+                "selected": false
+              }
+            ],
+            "vram_gb_min": 2.0,
+            "ram_gb_min": 8.0,
+            "storage_gb_min": 59.4
+          },
+          "project_adopted_notes": [
+            "存储项目采用 59.4GB"
+          ],
+          "advisory_notes": [
+            "官方另列 SSE4.2 或 AVX，目录未采集，仅作提示。",
+            "配置达标不代表实际画质与帧率保证。"
+          ],
+          "sources": [
+            {
+              "source_id": "CN-VAL",
+              "page_title": "官网下载页：电脑配置需求",
+              "url": "https://val.qq.com/download.html",
+              "verified_at": "2026-11-06"
+            }
+          ]
+        },
+        {
+          "tier_id": "high",
+          "tier_name": "高等配置",
+          "requirements": {
+            "os_min": "win10_64",
+            "require_dgpu": true,
+            "cpu_mark_min": 9462,
+            "cpu_branches": [
+              {
+                "raw_model": "Intel Core i5-9400F",
+                "cpu_mark": 9462,
+                "source": "passmark_desktop_20261125",
+                "is_project_proxy": false
+              },
+              {
+                "raw_model": "AMD Ryzen 5 2600X",
+                "cpu_mark": 13856,
+                "source": "passmark_desktop_20261125",
+                "is_project_proxy": false
+              }
+            ],
+            "g3d_mark_min": 4478,
+            "gpu_branches": [
+              {
+                "raw_model": "NVIDIA GeForce GTX 1050 Ti",
+                "g3d_mark": 6368,
+                "reference_type": "desktop_dgpu",
+                "selected": false
+              },
+              {
+                "raw_model": "AMD Radeon R7 370",
+                "g3d_mark": 4478,
+                "reference_type": "desktop_dgpu",
+                "selected": true
+              },
+              {
+                "raw_model": "Intel Arc A310",
+                "g3d_mark": 5462,
+                "reference_type": "desktop_dgpu",
+                "selected": false
+              }
+            ],
+            "vram_gb_min": 4.0,
+            "ram_gb_min": 16.0,
+            "storage_gb_min": 59.4
+          },
+          "project_adopted_notes": [
+            "存储项目采用 59.4GB"
+          ],
+          "advisory_notes": [
+            "官方另列 SSE4.2 或 AVX，目录未采集，仅作提示。",
+            "配置达标不代表实际画质与帧率保证。"
+          ],
+          "sources": [
+            {
+              "source_id": "CN-VAL",
+              "page_title": "官网下载页：电脑配置需求",
+              "url": "https://val.qq.com/download.html",
+              "verified_at": "2026-11-06"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "game_id": "GAME-03",
+      "game_name": "原神",
+      "aliases": [
+        "原神",
+        "Genshin",
+        "Genshin Impact"
+      ],
+      "platform": "米哈游国服 PC",
+      "default_tier_id": "support",
+      "default_tier_note": "未指定或说“最低配置”时对应“支持配置（7.0公告）”。",
+      "tiers": [
+        {
+          "tier_id": "support",
+          "tier_name": "支持配置（7.0公告）",
+          "requirements": {
+            "os_min": "win10_64",
+            "require_dgpu": true,
+            "cpu_mark_min": 5183,
+            "cpu_branches": [
+              {
+                "raw_model": "Intel Core i5-6400",
+                "cpu_mark": 5183,
+                "source": "passmark_desktop_20261125",
+                "is_project_proxy": true
+              }
+            ],
+            "g3d_mark_min": 5056,
+            "gpu_branches": [
+              {
+                "raw_model": "NVIDIA GeForce GTX 1050",
+                "g3d_mark": 5056,
+                "reference_type": "desktop_dgpu",
+                "selected": true
+              }
+            ],
+            "vram_gb_min": null,
+            "ram_gb_min": 8.0,
+            "storage_gb_min": 130.0
+          },
+          "project_adopted_notes": [
+            "CPU 项目口径锁定 Intel Core i5-6400；GPU 优先取独显分支 GTX 1050；显存未单列直接 PASS；存储 130GB"
+          ],
+          "advisory_notes": [
+            "官方另列 DirectX 11，并推荐 SSD，目录未采集，仅作提示。",
+            "配置达标不代表实际画质与帧率保证。"
+          ],
+          "sources": [
+            {
+              "source_id": "CN-GEN",
+              "page_title": "关于《原神》7.0版本设备性能要求的预告",
+              "url": "https://www.miyoushe.com/ys/article/76553089",
+              "verified_at": "2026-11-06"
+            },
+            {
+              "source_id": "CN-GEN-72",
+              "page_title": "7.2版本更新维护预告",
+              "url": "https://ys.mihoyo.com/main/news/detail/167159",
+              "verified_at": "2026-11-06"
+            },
+            {
+              "source_id": "CN-GEN-LIVE",
+              "page_title": "「坏灭肇始之时」7.2版本更新说明",
+              "url": "https://ys.mihoyo.com/main/news/detail/167205",
+              "verified_at": "2026-11-06"
+            }
+          ]
+        },
+        {
+          "tier_id": "rec",
+          "tier_name": "推荐配置（7.0公告）",
+          "requirements": {
+            "os_min": "win10_64",
+            "require_dgpu": true,
+            "cpu_mark_min": 8634,
+            "cpu_branches": [
+              {
+                "raw_model": "Intel Core i7-7700",
+                "cpu_mark": 8634,
+                "source": "passmark_desktop_20261125",
+                "is_project_proxy": true
+              }
+            ],
+            "g3d_mark_min": 10009,
+            "gpu_branches": [
+              {
+                "raw_model": "NVIDIA GeForce GTX 1060",
+                "g3d_mark": 10009,
+                "reference_type": "desktop_dgpu",
+                "selected": true
+              }
+            ],
+            "vram_gb_min": 6.0,
+            "ram_gb_min": 16.0,
+            "storage_gb_min": 130.0
+          },
+          "project_adopted_notes": [
+            "CPU 项目口径锁定 Intel Core i7-7700；显存 6GB（参考型号标注）；存储 130GB"
+          ],
+          "advisory_notes": [
+            "官方另列 DirectX 11，并推荐 SSD，目录未采集，仅作提示。",
+            "配置达标不代表实际画质与帧率保证。"
+          ],
+          "sources": [
+            {
+              "source_id": "CN-GEN",
+              "page_title": "关于《原神》7.0版本设备性能要求的预告",
+              "url": "https://www.miyoushe.com/ys/article/76553089",
+              "verified_at": "2026-11-06"
+            },
+            {
+              "source_id": "CN-GEN-72",
+              "page_title": "7.2版本更新维护预告",
+              "url": "https://ys.mihoyo.com/main/news/detail/167159",
+              "verified_at": "2026-11-06"
+            },
+            {
+              "source_id": "CN-GEN-LIVE",
+              "page_title": "「坏灭肇始之时」7.2版本更新说明",
+              "url": "https://ys.mihoyo.com/main/news/detail/167205",
+              "verified_at": "2026-11-06"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "game_id": "GAME-04",
+      "game_name": "黑神话：悟空",
+      "aliases": [
+        "黑神话：悟空",
+        "黑神话悟空",
+        "黑神话",
+        "Black Myth: Wukong",
+        "悟空"
+      ],
+      "platform": "WeGame国内版 PC",
+      "default_tier_id": "min",
+      "default_tier_note": "未指定时采用已收录的最低配置。",
+      "tiers": [
+        {
+          "tier_id": "min",
+          "tier_name": "最低配置",
+          "requirements": {
+            "os_min": "win10_64",
+            "require_dgpu": true,
+            "cpu_mark_min": 9236,
+            "cpu_branches": [
+              {
+                "raw_model": "Intel Core i5-8400",
+                "cpu_mark": 9236,
+                "source": "passmark_desktop_20261125",
+                "is_project_proxy": false
+              },
+              {
+                "raw_model": "AMD Ryzen 5 1600",
+                "cpu_mark": 12239,
+                "source": "passmark_desktop_20261125",
+                "is_project_proxy": false
+              }
+            ],
+            "g3d_mark_min": 8780,
+            "gpu_branches": [
+              {
+                "raw_model": "NVIDIA GeForce GTX 1060",
+                "g3d_mark": 10009,
+                "reference_type": "desktop_dgpu",
+                "selected": false
+              },
+              {
+                "raw_model": "AMD Radeon RX 580",
+                "g3d_mark": 8780,
+                "reference_type": "desktop_dgpu",
+                "selected": true
+              }
+            ],
+            "vram_gb_min": 6.0,
+            "ram_gb_min": 16.0,
+            "storage_gb_min": 130.0
+          },
+          "project_adopted_notes": [
+            "显存双分支 6GB(GTX1060)/8GB(RX580) 按项目口径取较低分支下限 >= 6GB"
+          ],
+          "advisory_notes": [
+            "官方推荐 SSD，目录未采集，仅作提示。",
+            "配置达标不代表实际画质与帧率保证。"
+          ],
+          "sources": [
+            {
+              "source_id": "CN-WUK",
+              "page_title": "WeGame商品页：配置信息",
+              "url": "https://www.wegame.com.cn/store/2002122",
+              "verified_at": "2026-11-06"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
