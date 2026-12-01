@@ -86,14 +86,14 @@ export const ComparisonCopySchema = z.object({items: z.array(comparisonCopy).min
 
 export const SubmitReplyArgsSchema = z.object({
   reply_kind: z.enum(['recommendation', 'comparison', 'qa_answer', 'unable_to_recommend']),
-  card_copies: z.array(cardCopy).nullable(),
-  comparison_copies: z.array(comparisonCopy).nullable(),
+  card_copies: z.array(cardCopy).nullable().describe('仅 recommendation 填每个目标 SKU 的卡片文案，其他类型填 JSON null。'),
+  comparison_copies: z.array(comparisonCopy).nullable().describe('仅 comparison 填每个目标 SKU 的对比文案，其他类型填 JSON null。'),
   unable_detail: z.object({
     reason_category: z.enum(['no_match', 'insufficient_requirements', 'conflict', 'insufficient_evidence', 'out_of_scope', 'clarification_exhausted']),
     title: z.string().min(1), explanation: z.string().min(1),
     next_steps: z.array(z.string().min(1)).min(1).max(4),
-  }).strict().nullable(),
-  answer_text: z.string().nullable(),
+  }).strict().nullable().describe('仅 unable_to_recommend 填无法推荐的原因与建议，其他类型填 JSON null。'),
+  answer_text: z.string().nullable().describe('仅 qa_answer 填简短回答；推荐、对比和无法推荐均填 JSON null，不附加引导或重复摘要。'),
 }).strict();
 
 export const QueryProductsArgsSchema = z.object({

@@ -131,6 +131,35 @@ describe('入口分流、受控查询与确认', () => {
       }
     });
 
+  it('无关确认字段不能替用户拒绝其他缺口，行动上下文指向对应澄清工具', async () => {
+    const d = new Driver();
+    const parsed = shopping({games: [league, {
+      ...league, raw_game_name: '原神', mapped_game_id: 'GAME-03', necessity: 'ambiguous',
+    }]});
+    parsed.confirmations.accept_over_target_budget = false;
+    const result = await d.message('最高一万，主要玩英雄联盟，偶尔玩原神', parse(parsed), dynamic('decide', req => {
+      expect(req.context).toMatchObject({expected_reply: 'clarification'});
+      expect(req.tools).toContain('ask_clarification');
+      expect(req.tools).not.toContain('query_products');
+      return ask('game_necessity_ambiguity', '原神是必须满足的游戏吗？');
+    }));
+    expect(result.response_kind).toBe('clarification');
+    expect(d.traceEnd().tool_call_count).toBe(0);
+  });
+
+  it('推荐夹带重复正文必须重写，修正反馈指出要置空的字段', async () => {
+    const d = new Driver();
+    const result = await d.message('一万以内玩英雄联盟', parse(shopping()), decide(queries()), decide(submit({
+      reply_kind: 'recommendation', card_copies: copies(first), answer_text: '不应发布的重复正文',
+    })), dynamic('decide', req => {
+      expect(req.context).toMatchObject({feedback: expect.stringContaining('answer_text')});
+      return recommend(first);
+    }));
+    expect(result.response_kind).toBe('recommendation');
+    expect(result.assistant_text).toBeNull();
+    expect(d.traceEnd().action_interceptions).toEqual([expect.objectContaining({reason: 'inactive_reply_fields'})]);
+  });
+
   it('H07 / E15,E16 放宽预算重新纳入旧排除款，只改偏好后重排、清比较、复用事实', async () => {
     const d = new Driver();
     const req = shopping({budget_value_1: 9000});

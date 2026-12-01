@@ -181,3 +181,26 @@ it('C3 checks condition-price disclosure and C4 caps cards at three', () => {
   batch.cards.push(batch.cards[0]!);
   rejected(input, 'C4', 'CARD_COUNT');
 });
+
+it.each([
+  '配置达标不代表实测帧率或画质。',
+  '筛选只核验配置门槛，不保证画质、帧率或流畅度。',
+  '仅核验配置是否达标，不保证画质或帧率。',
+])('S04 C4 provides an actionable rewrite for a literal blacklist match in a disclaimer: %s', disclaimer => {
+  const input = proposal();
+  input.response.recommendation_batch = null;
+  input.response.response_kind = 'unable_to_recommend';
+  input.response.unable_to_recommend = {
+    reason_category: 'out_of_scope', title: '只能核验最低配置', explanation: '本地未收录该游戏的推荐配置。',
+    next_steps: [disclaimer],
+  };
+  const gate = runPublishGate(input);
+  const rejection = gate.violations.find(v => v.code === 'PROHIBITED_MARKETING_OR_FPS');
+  expect(gate.passed).toBe(false);
+  expect(rejection?.message).toContain('带否定词');
+  const replacement = rejection!.message.match(/可直接写“([^”]+)”/)![1]!;
+  input.response.unable_to_recommend.next_steps = [replacement];
+  expect(runPublishGate(input).passed).toBe(true);
+  input.response.unable_to_recommend.next_steps.push('这款能保证60帧。');
+  rejected(input, 'C4', 'PROHIBITED_MARKETING_OR_FPS');
+});

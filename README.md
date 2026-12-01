@@ -59,13 +59,15 @@ npm run etl
 cp .env.example .env.local
 ```
 
-在 `.env.local` 填写 `OPENAI_API_KEY`。已有该文件时直接编辑即可。默认模型为 `gpt-6.2-sol`，默认协议为 `chat_completions`。自定义网关填写 `OPENAI_BASE_URL`（包含网关要求的 API 路径前缀），支持 Responses 的端点可设置 `OPENAI_API_PROTOCOL=responses`。
+在 `.env.local` 填写 `OPENAI_API_KEY`。已有该文件时直接编辑即可。默认模型为 `gpt-6.2-sol`，默认协议为 `chat_completions`。官方 `gpt-6.2-sol` 在 Chat Completions 的可用推理档位拒绝原生函数工具，因此对该模型的行动决策直接使用 Responses，需求解析和文案撰写继续使用选定协议。使用自定义网关时，所有模式都遵循所选协议。用 `OPENAI_BASE_URL` 指定含 API 路径前缀的网关地址，支持 Responses 的端点可设置 `OPENAI_API_PROTOCOL=responses`。
 
 ```bash
 npm run dev
 ```
 
-在浏览器打开 [本地演示](http://localhost:3000)，点击右侧“AI 游戏本导购”。首页和离线测试可在无 Key 环境运行。生产方式为 `npm run build` 后执行 `npm start`。应用采用单 Node.js 进程保存会话，页面刷新后开始新会话，空闲会话在 30 分钟后回收。
+在浏览器打开 [本地演示](http://localhost:3000)，点击右侧“AI 游戏本导购”。首页和离线测试可在无 Key 环境运行。生产方式为 `npm run build` 后执行 `npm start`。在配置了 HTTP(S) 代理的环境中，服务端 OpenAI SDK 自动使用环境代理、已有 CA 信任和 `NO_PROXY` 设置。本机回环地址直接连接。
+
+应用采用单 Node.js 进程保存会话，页面刷新后开始新会话，空闲会话在 30 分钟后回收。
 
 ## 自动化验证
 
@@ -85,6 +87,6 @@ Playwright 自行在本机启动服务，离线和真实模型测试分别使用
 
 本地完成安装与浏览器准备后，在 `.env.local` 配好可访问的模型端点与 Key，执行 `npm run test:e2e:live`。该命令会加载服务端环境变量并运行 19 个浏览器场景，每个场景执行 3 次。无 Key 时全部自动跳过。请使用支持严格结构化输出与工具调用的端点。
 
-每轮生成 JSONL Trace，测试按请求核对推荐事实、27 个评测字段及脱敏情况。通过关联的轮次归档到 `evidence/traces/eval-*.jsonl`（可设置 `TRACE_DIR`）。普通会话写入已被 Git 忽略的 `local-*.jsonl`，模拟测试轨迹标记 `mock_llm`。默认关闭原始用户文本，费用在未配置单价时记录为 `null`。文案理解评分由产品经理按评估方案复核。
+每轮生成 JSONL Trace，测试按请求核对推荐事实、27 个评测字段及脱敏情况。通过关联的轮次归档到 `evidence/traces/eval-*.jsonl`（可设置 `TRACE_DIR`）。普通会话写入已被 Git 忽略的 `local-*.jsonl`，模拟测试轨迹标记 `mock_llm`。默认关闭原始用户文本，费用在未配置单价时记录为 `null`。首次重复中的推荐、对比、改条件和证据不足页面截图存于 `evidence/screenshots/live/`，与 Trace 共享匿名会话标识，供产品经理按评估方案复核文案。
 
 [本次实测记录](evidence/development-log.md) · [评估方案与用例](docs/05_Evaluation.md) · [服务端配置模板](.env.example)

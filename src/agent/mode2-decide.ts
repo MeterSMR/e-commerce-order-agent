@@ -60,8 +60,9 @@ function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
   // Confirm an unavailable tier against the read-only source before presenting a fallback.
   const verifyTier = shopping && unread.some(q => session.requirements.games.some(g =>
     g.game_id === q.game_id && g.necessity === 'required' && !g.tier_supported));
-  const refused = parsed.user_refused_clarification || parsed.confirmations.accept_over_target_budget === false ||
-    parsed.confirmations.accept_verifiable_experience_scope === false;
+  const refused = parsed.user_refused_clarification ||
+    (parsed.confirmations.accept_over_target_budget === false && pending.some(g => g.type === 'over_target_budget')) ||
+    (parsed.confirmations.accept_verifiable_experience_scope === false && pending.some(g => g.type === 'experience_scope'));
   let expected: ReplyKind = intent.kind === 'comparison' ? 'comparison' : 'qa_answer';
   let reason: Reason | null = null;
   let ids = intent.ids;
@@ -85,7 +86,9 @@ function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
   const lookupSku = !shopping && !session.catalog_loaded && missingProducts.length > 0;
   if (lookupSku) expected = 'query';
   const allowed: ActionName[] = [];
-  const canQuery = !reason && !(pending.some(p => p.type === 'missing_game') && shopping);
+  const needsUserRequirements = pending.some(g =>
+    ['missing_game', 'game_necessity_ambiguity', 'requirement_conflict'].includes(g.type));
+  const canQuery = !reason && !(shopping && needsUserRequirements);
   if (canQuery && !verifyTier && ((shopping && !session.catalog_loaded) || lookupSku)) allowed.push('query_products');
   if (canQuery && unread.length) allowed.push('query_game_rules');
   if (expected === 'clarification' && session.clarification_used < 3) allowed.push('ask_clarification');
@@ -111,15 +114,21 @@ function decisionContext(rt: TurnRuntime, p: Plan, parsed: ParsedTurnOutput, fee
       return check ? [check.result] : [];
     })),
     ...(asksSources(parsed) ? { game_sources: rules.flatMap(t => t.sources) } : {}),
-    expected_reply: p.expected, expected_reason: p.reason, target_hint: p.hint, allowed_actions: p.allowed, feedback,
+    expected_reply: p.expected, expected_reason: p.reason,
+    target_hint: p.hint, allowed_actions: p.allowed, feedback,
   };
 }
 
 function submit(rt: TurnRuntime, p: Plan, parsed: ParsedTurnOutput, args: z.infer<typeof SubmitReplyArgsSchema>) {
   const kind = args.reply_kind;
-  if ((kind !== 'recommendation' && args.card_copies !== null) || (kind !== 'comparison' && args.comparison_copies !== null) ||
-      (kind !== 'unable_to_recommend' && args.unable_detail !== null) || (kind !== 'qa_answer' && args.answer_text !== null)) {
-    throw new RejectedAction('仅填写当前回复类型允许的文案字段。');
+  const activeField = {
+    recommendation: 'card_copies', comparison: 'comparison_copies',
+    unable_to_recommend: 'unable_detail', qa_answer: 'answer_text',
+  }[kind];
+  const fields = ['card_copies', 'comparison_copies', 'unable_detail', 'answer_text'] as const;
+  const unused = fields.filter(field => field !== activeField && args[field] !== null);
+  if (unused.length) {
+    throw new RejectedAction('请将 ' + unused.join('、') + ' 设为 JSON null，仅填写 ' + activeField + '。', 'inactive_reply_fields');
   }
   if (kind === 'recommendation') {
     if (!p.shopping || !args.card_copies || !rt.session.catalog_loaded || p.unread.length) {

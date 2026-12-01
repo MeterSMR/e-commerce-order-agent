@@ -1,9 +1,9 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
-import { createHash } from 'node:crypto';
-import { appendFile, readdir, readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import { archiveLiveTurn, type Summary } from './live-evidence';
 import path from 'node:path';
 import type {
-  ChatTurnResponse, EffectiveRequirements, GameRulesFile, ProductCatalogFile, TurnResponseKind,
+  ChatTurnResponse, GameRulesFile, ProductCatalogFile, TurnResponseKind,
 } from '../../src/lib/types';
 import { formatPrice, formatStorage } from '../../src/lib/formatters';
 import { evaluateHardConstraints } from '../../src/rules/hard-constraints';
@@ -17,16 +17,6 @@ const batches = [
   ['ZOL-2137392','ZOL-2137416','ZOL-2139966'], ['ZOL-2139965','ZOL-2128706','ZOL-2128664'],
   ['ZOL-2130961','ZOL-2066357'],
 ];
-const traceKeys = [
-  'request_id', 'session_id', 'requirement_revision', 'model_name', 'prompt_version', 'data_snapshots',
-  'effective_requirements','is_substantive_change','changed_fields','pending_confirmations','entry_route',
-  'call_mode','action_trace','action_interceptions','publish_gate_interceptions','format_retry_count',
-  'tool_statuses','sku_evaluations','unknown_reasons','shown_sku_ids','llm_call_count','tool_call_count',
-  'latency_ms','token_usage','estimated_cost','result_code','stop_reason',
-];
-
-type Summary = Record<string,unknown> & { effective_requirements:EffectiveRequirements };
-const hash = (s:string) => createHash('sha256').update(s).digest('hex');
 const skuIds = (r: ChatTurnResponse) => r.recommendation_batch?.cards.map(c=>c.sku_id) ?? [];
 function userFacingText(r: ChatTurnResponse) {
   return [r.assistant_text, r.unable_to_recommend?.explanation,
@@ -43,28 +33,11 @@ class LiveSession {
     await this.page.getByTestId('widget-launcher').click();
     return this;
   }
-  async collect(r: ChatTurnResponse) {
-    const dir = path.resolve(process.env.TRACE_DIR || 'evidence/traces');
-    const session = hash(r.session_id).slice(0,12);
-    const day = new Date().toISOString().slice(0,10).replaceAll('-','');
-    const candidates = (await readdir(dir)).filter(f => f.startsWith('local-') && f.includes(session.slice(0,8)) && f.endsWith('.jsonl'));
-    const records: Record<string,unknown>[] = [];
-    for (const file of candidates) {
-      for (const line of (await readFile(path.join(dir,file),'utf8')).trim().split('\n').filter(Boolean)) {
-        const event = JSON.parse(line);
-        if (event.request_id === r.request_id || event.request_id === hash(r.request_id).slice(0,12)) records.push(event);
-      }
-    }
-    const summary = records.find(e=>e.event_type === 'turn_end');
-    expect(summary, '每轮真实响应应有独立 turn_end').toBeDefined();
-    for (const key of traceKeys) expect(summary, key).toHaveProperty(key);
-    expect(summary!.session_id).toBe(session);
-    const jsonl = records.map(e=>JSON.stringify(e)).join('\n')+'\n';
-    expect(jsonl).not.toMatch(/"(?:reasoning|reasoning_content|authorization|OPENAI_API_KEY)"\s*:|sk-[A-Za-z0-9_-]{15,}/i);
-    expect(jsonl).not.toContain(r.session_id);
-    const traceFile = `eval-${day}-${this.info.title.split(' ')[0]}-r${this.info.repeatEachIndex+1}-${session}.jsonl`;
-    await appendFile(path.join(dir,traceFile), jsonl);
-    this.end = summary as Summary;
+  private readonly runDate = new Date().toISOString().slice(0,10).replaceAll('-','');
+  async collect(turn: Parameters<typeof archiveLiveTurn>[1], expected: TurnResponseKind) {
+    this.end = await archiveLiveTurn(path.resolve(process.env.TRACE_DIR || 'evidence/traces'),turn,expected,{
+      caseId: this.info.title.split(' ')[0]!, repeat:this.info.repeatEachIndex+1, date:this.runDate,
+    });
   }
   async act(trigger:()=>Promise<void>, expected:TurnResponseKind) {
     const [response] = await Promise.all([
@@ -73,7 +46,7 @@ class LiveSession {
     ]);
     expect(response.status()).toBe(200);
     const turn = await response.json() as ChatTurnResponse;
-    await this.collect(turn);
+    await this.collect(turn,expected);
     expect(turn.response_kind, `Trace ${turn.request_id}`).toBe(expected);
     expect(this.end.latency_ms as number).toBeLessThanOrEqual(61_000);
     expect(userFacingText(turn)).not.toMatch(/\b(?:PASS|FAIL|UNKNOWN|R0[1-4]|cpu_mark|g3d_mark|ZOL-\d+)\b|保证.{0,6}帧|(?:保证|必定).{0,6}流畅|全市场最优/);
@@ -121,9 +94,34 @@ class LiveSession {
   }
 }
 
+// Capture only the approved synthetic cases, once per evaluation. A long card or
+// table is captured in overlapping viewport slices with its actual header/footer.
+async function capturePmSample(page: Page, info: TestInfo, sample: string, testId: string, session: unknown) {
+  if (info.repeatEachIndex !== 0) return;
+  expect(session).toMatch(/^[a-f0-9]{12}$/);
+  const dir = path.resolve('evidence/screenshots/live', sample + '-' + session);
+  await mkdir(dir, { recursive: true });
+  const target = page.getByTestId(testId);
+  await expect(target).toBeVisible();
+  const bounds = await target.evaluate(element => {
+    const scroller = element.closest('.timeline')!;
+    const top = element.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    const height = scroller.clientHeight;
+    return { top: Math.max(0, top - 8), end: Math.max(0, top + element.clientHeight + 8 - height), step: Math.max(1, height - 24) };
+  });
+  for (let top = bounds.top, i = 1; ; top = Math.min(top + bounds.step, bounds.end), i++) {
+    await target.evaluate((element, y) => { element.closest('.timeline')!.scrollTop = y; }, top);
+    const file = path.join(dir, 'view-' + i + '.png');
+    await page.getByTestId('widget-panel').screenshot({ path: file, animations: 'disabled' });
+    await info.attach(sample + '-' + i, { path: file, contentType: 'image/png' });
+    if (top >= bounds.end) break;
+  }
+}
+
 test('E01-E02 S01 明确需求与完整分批', async ({page},info)=>{
   const live = await new LiveSession(page,info).init();
   expect(skuIds(await live.message(reference,'recommendation'))).toEqual(batches[0]);
+  await capturePmSample(page, info, 'T1-E01', 'recommendation-batch', live.end.session_id);
   expect(live.end.tool_call_count).toBe(2);
   for (const ids of batches.slice(1)) {
     expect(skuIds(await live.click('load-more-btn','recommendation'))).toEqual(ids);
@@ -143,7 +141,16 @@ for (const [id,question,expected] of [
     const live = await new LiveSession(page,info).init();
     const r = await live.message(question,'recommendation');
     expect(r.recommendation_batch?.batch_header_summary).toMatch(expected);
+    const req = live.end.effective_requirements;
+    const gameId = id === 'E03' ? 'GAME-03' : id === 'E04a' ? 'GAME-04' : 'GAME-02';
+    expect(req.games.filter(g => g.necessity === 'required').map(g => g.game_id)).toEqual([gameId]);
+    if (id === 'E04a') expect(req.budget).toMatchObject({kind:'target',target_cny:9000});
+    if (id === 'E04b') expect(req.budget).toMatchObject({kind:'hard_max',max_cny:10000});
     if (id==='E03') {
+      expect(req.budget).toMatchObject({kind:'hard_max',max_cny:12000});
+      expect(live.end.sku_evaluations).toEqual(expect.arrayContaining([expect.objectContaining({
+        sku_id:'ZOL-2164760', hard_overall:'UNKNOWN', qualification:'UNKNOWN',
+      })]));
       expect(r.recommendation_batch?.batch_header_summary).toContain('默认');
       expect(skuIds(r)).not.toContain('ZOL-2164760');
     }
@@ -205,6 +212,7 @@ for (const [id,question,category] of [
     expect(r.unable_to_recommend?.reason_category).toBe(category);
     if (id==='E10') expect(r.unable_to_recommend?.explanation).toMatch(/位数|64\s*位/);
     await expect(page.getByTestId('error-retry-btn')).toHaveCount(0);
+    if (id === 'E10') await capturePmSample(page, info, 'T4-E10', 'unable-to-recommend-card', live.end.session_id);
   });
 }
 
@@ -222,6 +230,7 @@ test('E13-E14 S05 比较、跨批与跨游戏单款追问',async ({page},info)=>
   for (const id of pair) await page.getByTestId('compare-checkbox-'+id).check();
   const ui = await live.click('compare-submit-btn','comparison');
   expect(ui.comparison_table?.sku_ids).toEqual(pair);
+  await capturePmSample(page, info, 'T2-E13', 'comparison-table', live.end.session_id);
   expect(live.end.tool_call_count).toBe(0);
   const natural = await live.message('对比前两款','comparison');
   expect(natural.comparison_table?.sku_ids).toEqual(pair);
@@ -246,6 +255,7 @@ test('E15 S06 提高硬上限重新纳入已排除候选', async ({page},info)=>
   await live.message('预算9000以内，内存至少32GB，玩英雄联盟','unable_to_recommend');
   const r = await live.message('预算改成10000，其他不变','recommendation');
   expect(skuIds(r)).toEqual(['ZOL-2128664','ZOL-2130961']);
+  await capturePmSample(page, info, 'T3-E15', 'recommendation-batch', live.end.session_id);
   expect(live.end.tool_call_count).toBe(0);
 });
 
@@ -273,7 +283,10 @@ test('E21b S07 无关咨询保留批次、重新开始清空', async ({page},inf
   expect(live.end.tool_call_count).toBe(0);
   const [reset] = await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/agent/reset')),
     page.getByTestId('widget-reset-btn').click()]);
-  expect((await reset.json()).response_kind).toBe('reset_done');
+  expect(reset.status()).toBe(200);
+  const resetBody = await reset.json();
+  expect(resetBody).toMatchObject({response_kind:'reset_done',requirement_revision:0});
+  await live.collect(resetBody,'reset_done');
   await expect(page.getByTestId('welcome-empty-state')).toBeVisible();
   await expect(page.getByTestId('recommendation-batch')).toHaveCount(0);
 });

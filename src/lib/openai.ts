@@ -1,6 +1,8 @@
 import 'server-only';
+import { isIP } from 'node:net';
 import OpenAI from 'openai';
-import { zodFunction, zodResponseFormat, zodTextFormat } from 'openai/helpers/zod';
+import { Agent, EnvHttpProxyAgent } from 'undici';
+import { zodFunction, zodResponseFormat } from 'openai/helpers/zod';
 import { ActionSchemas, BatchCopySchema, ComparisonCopySchema, ParsedTurnSchema, type ActionName } from '@/agent/schemas';
 import { MODE_DIRECTIVE, SYSTEM_PROMPT } from '@/agent/prompts';
 import { getEnv } from './env';
@@ -32,8 +34,26 @@ const descriptions: Record<ActionName, string> = {
   submit_reply: '提交当前结论；仅填写 reply_kind 对应内容，其余填 null；商品文案 SKU 必须与指定目标逐一对应。',
 };
 
+// The SDK's Zod 3 adapter uses the OpenAPI "nullable" extension for some
+// leaves. Structured Outputs consumes JSON Schema, where that extension alone
+// does not admit null. Keep the complete non-null branch and all its constraints.
+function strictWireSchema(schema: Record<string, unknown>): Record<string, unknown> {
+  function normalize(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(normalize);
+    if (value === null || typeof value !== 'object') return value;
+    const node = Object.fromEntries(Object.entries(value).map(([key, child]) => [key, normalize(child)]));
+    if (typeof node.nullable !== 'boolean') return node;
+    const {nullable, ...keywords} = node;
+    if (!nullable) return keywords;
+    const {description, ...nonNull} = keywords;
+    return {anyOf: [nonNull, {type: 'null'}], ...(description === undefined ? {} : {description})};
+  }
+  return normalize(schema) as Record<string, unknown>;
+}
+
 function actionTool(name: ActionName) {
-  return zodFunction({name, description: descriptions[name], parameters: ActionSchemas[name]});
+  const tool = zodFunction({name, description: descriptions[name], parameters: ActionSchemas[name]});
+  return {...tool, function: {...tool.function, parameters: strictWireSchema(tool.function.parameters!)}};
 }
 
 // Preserve the model-call count and usage for malformed output. The caller
@@ -43,15 +63,33 @@ function readJson(content: string | null): unknown {
   try { return JSON.parse(content) as unknown; } catch { return null; }
 }
 
+function proxyOptions(baseURL: string | undefined) {
+  const all = process.env.all_proxy ?? process.env.ALL_PROXY;
+  const http = process.env.http_proxy ?? process.env.HTTP_PROXY ?? all;
+  const https = process.env.https_proxy ?? process.env.HTTPS_PROXY ?? all ?? http;
+  if (!http && !https) return undefined;
+
+  const host = new URL(baseURL ?? 'https://api.openai.com').hostname.replace(/\.$/, '');
+  // A local compatible endpoint stays on this machine, including installations
+  // that set HTTP_PROXY globally without supplying a NO_PROXY list.
+  if (host === 'localhost' || host.endsWith('.localhost') || host === '[::1]' || (isIP(host) === 4 && host.startsWith('127.'))) {
+    return {dispatcher: new Agent()};
+  }
+  return {dispatcher: new EnvHttpProxyAgent({httpProxy: http, httpsProxy: https})};
+}
+
 let client: OpenAI | undefined;
-function getClient(env: ReturnType<typeof getEnv>) {
+export function getOpenAIClient(env = getEnv()) {
   if (!env.OPENAI_API_KEY) throw new Error('Model credentials unavailable');
-  return client ??= new OpenAI({apiKey: env.OPENAI_API_KEY, baseURL: env.OPENAI_BASE_URL, maxRetries: 0, logLevel: 'off'});
+  return client ??= new OpenAI({
+    apiKey: env.OPENAI_API_KEY, baseURL: env.OPENAI_BASE_URL,
+    maxRetries: 0, logLevel: 'off', fetchOptions: proxyOptions(env.OPENAI_BASE_URL),
+  });
 }
 
 async function requestModel(request: LlmRequest, signal: AbortSignal): Promise<LlmResult> {
   const env = getEnv();
-  const sdk = getClient(env);
+  const sdk = getOpenAIClient(env);
   const {mode, context} = request;
   const directive = mode === 'parse' || mode === 'decide' ? MODE_DIRECTIVE[mode] : MODE_DIRECTIVE.write;
   const messages = [
@@ -59,18 +97,32 @@ async function requestModel(request: LlmRequest, signal: AbortSignal): Promise<L
     {role: 'system' as const, content: directive},
     {role: 'user' as const, content: JSON.stringify(context)},
   ];
-  const common = {model: env.OPENAI_MODEL, temperature: mode === 'parse' ? 0 : 0.2, store: false};
+  // SOL fixes temperature at its default. The official Chat endpoint rejects
+  // function tools at every supported SOL effort, so send just that mode to
+  // Responses directly. Compatible gateways keep the protocol they requested.
+  const isSol = env.OPENAI_MODEL === 'gpt-6.2-sol';
+  const officialSolTools = isSol && mode === 'decide' && new URL(sdk.baseURL).origin === 'https://api.openai.com';
+  const common = {
+    model: env.OPENAI_MODEL, store: false,
+    ...(isSol ? {} : {temperature: mode === 'parse' ? 0 : 0.2}),
+  };
   const tools = (request.tools ?? []).map(actionTool);
-  if (env.OPENAI_API_PROTOCOL === 'responses') {
+  let format;
+  if (mode !== 'decide') {
+    const {name, schema} = formats[mode];
+    const generated = zodResponseFormat(schema, name).json_schema;
+    format = {...generated, schema: strictWireSchema(generated.schema!)};
+  }
+  if (env.OPENAI_API_PROTOCOL === 'responses' || officialSolTools) {
     const result = await sdk.responses.create({
-      ...common, input: messages,
+      ...common, input: messages, ...(isSol ? {reasoning: {effort: 'low' as const}} : {}),
       ...(mode === 'decide' ? {
         tools: tools.map(({function: fn}) => ({
           type: 'function' as const, name: fn.name, parameters: fn.parameters!,
           description: fn.description, strict: true,
         })),
         parallel_tool_calls: true, tool_choice: 'required' as const,
-      } : {text: {format: zodTextFormat(formats[mode].schema, formats[mode].name)}}),
+      } : {text: {format: {type: 'json_schema' as const, ...format!}}}),
     }, {signal});
     return {
       output: mode === 'decide'
@@ -84,9 +136,9 @@ async function requestModel(request: LlmRequest, signal: AbortSignal): Promise<L
     };
   }
   const result = await sdk.chat.completions.create({
-    ...common, messages,
+    ...common, messages, ...(isSol ? {reasoning_effort: 'low' as const} : {}),
     ...(mode === 'decide' ? {tools, tool_choice: 'required' as const, parallel_tool_calls: true}
-      : {response_format: zodResponseFormat(formats[mode].schema, formats[mode].name)}),
+      : {response_format: {type: 'json_schema' as const, json_schema: format!}}),
   }, {signal});
   const message = result.choices[0]?.message;
   return {

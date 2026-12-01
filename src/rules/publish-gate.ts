@@ -22,6 +22,10 @@ export function safeConditionLabel(label: string, fallback: string): string {
   return C4_BANNED_PATTERNS.some(p => p.regex.test(label)) ? fallback : label;
 }
 
+// The blacklist also matches literal wording inside denials. Give the writer a
+// usable paraphrase on correction instead of repeatedly returning an opaque code.
+const performanceFeedback = '请删除命中的性能承诺或营销词，包括引用用户要求和带否定词的表述。需要说明核验边界时可直接写“这里只核验已收录的配置档位，无法验证实际画质和运行表现。”如还需确认，只问是否接受按已收录档位核验。';
+
 export const C3_CARD_NO_SCORE_REGEX = /性能分|PassMark|G3D/i;
 
 export function isBundledMultiQuestion(question: string): boolean {
@@ -140,10 +144,12 @@ export function runPublishGate(input: GateInput): PublishGateResult {
       text = text.replace(/https?:\/\/[^\s）)】\]。，；、！？"'<>]+/gi, url => targetUrls.includes(url) ? '' : url);
     }
     for (const { code, regex } of C4_BANNED_PATTERNS) {
-      if (regex.test(text)) fail('C4', code, '用户文案包含受限表述：' + code);
+      if (regex.test(text)) {
+        fail('C4', code, code === 'PROHIBITED_MARKETING_OR_FPS' ? performanceFeedback : '用户文案包含受限表述：' + code);
+      }
     }
     if (/高画质.{0,4}(流畅|畅玩)|保证.{0,6}FPS|稳[定住]?.{0,4}\d+\s*FPS|性能很强/i.test(text)) {
-      fail('C4', 'PROHIBITED_MARKETING_OR_FPS', '不可承诺画质帧率或使用无依据的营销表述');
+      fail('C4', 'PROHIBITED_MARKETING_OR_FPS', performanceFeedback);
     }
     if (/reasoning_content|chain.of.thought|隐藏思维链|^\s*at\s+\S+\s+\(.+:\d+:\d+\)/im.test(text)) fail('C4', 'SECRET_OR_STACK', '不可披露内部运行信息');
     for (const { name, allowed } of exemptions) {

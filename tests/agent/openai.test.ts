@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import Ajv from 'ajv';
+import { parseTurn } from './driver';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SYSTEM_PROMPT } from '@/agent/prompts';
 import type { LlmRequest } from '@/lib/openai';
@@ -7,6 +9,7 @@ type JsonRecord = Record<string, unknown>;
 function assertStrict(node: unknown) {
   if (!node || typeof node !== 'object') return;
   const record = node as JsonRecord;
+  expect(record).not.toHaveProperty('nullable');
   if (record.properties) {
     expect(record.additionalProperties).toBe(false);
     expect((record.required as string[]).slice().sort()).toEqual(Object.keys(record.properties).sort());
@@ -29,6 +32,7 @@ describe.each(['chat_completions', 'responses'] as const)('%s wire contract', pr
   it.each<LlmRequest['mode']>(['parse', 'batch', 'compare', 'decide'])('sends the strict %s request and records usage', async mode => {
     vi.stubEnv('OPENAI_API_KEY', 'offline-test-only');
     vi.stubEnv('OPENAI_BASE_URL', 'https://offline.invalid/v1');
+    vi.stubEnv('OPENAI_MODEL', 'gpt-6.2-sol');
     vi.stubEnv('OPENAI_API_PROTOCOL', protocol);
     const output = {cards: []};
     const args = {question: '想玩哪款游戏？', target_gap: 'missing_game'};
@@ -59,7 +63,9 @@ describe.each(['chat_completions', 'responses'] as const)('%s wire contract', pr
     const body = JSON.parse(String(init?.body));
     expect(body.model).toBe('gpt-6.2-sol');
     expect(body.store).toBe(false);
-    expect(body.temperature).toBe(mode === 'parse' ? 0 : 0.2);
+    expect(body).not.toHaveProperty('temperature');
+    if (protocol === 'responses') expect(body.reasoning).toEqual({effort:'low'});
+    else expect(body.reasoning_effort).toBe('low');
     const messages = body.messages ?? body.input;
     expect(messages[0]).toEqual({role: 'system', content: SYSTEM_PROMPT});
     expect(messages.at(-1).role).toBe('user');
@@ -72,14 +78,81 @@ describe.each(['chat_completions', 'responses'] as const)('%s wire contract', pr
         const spec = tool.function ?? tool;
         expect(spec.strict).toBe(true);
         assertStrict(spec.parameters);
+        const validate = new Ajv().compile(spec.parameters);
+        if (spec.name === 'query_products') {
+          const empty = {requirement_revision:1,mode:'catalog_all',sku_ids:null,include_sources:true};
+          expect(validate(empty)).toBe(true);
+          expect(validate({...empty,sku_ids:'wrong'})).toBe(false);
+          expect(validate({...empty,sku_ids:[1]})).toBe(false);
+        } else if (spec.name === 'query_game_rules') {
+          const query = (tier: unknown) => ({requirement_revision:1,queries:[{game_id:'GAME-01',tier_id:tier}]});
+          expect(validate(query(null))).toBe(true);
+          expect(validate(query(42))).toBe(false);
+        } else if (spec.name === 'submit_reply') {
+          const empty = {reply_kind:'recommendation',card_copies:null,comparison_copies:null,unable_detail:null,answer_text:null};
+          expect(validate(empty)).toBe(true);
+          expect(validate({...empty,answer_text:12})).toBe(false);
+          expect(validate({...empty,unable_detail:{}})).toBe(false);
+          expect(validate({...empty,card_copies:[{sku_id:'x',highlights:[],limitations:[]}]})).toBe(false);
+        }
       }
     } else {
       expect(body.tools).toBeUndefined();
       const spec = body.response_format?.json_schema ?? body.text?.format;
       expect(spec.strict).toBe(true);
       assertStrict(spec.schema);
+      if (mode === 'parse') {
+        const validate = new Ajv().compile(spec.schema);
+        const turn = parseTurn(['shopping_requirement']);
+        expect(validate(turn)).toBe(true);
+        // Each nullable scalar still rejects a different type or an invalid enum/boundary.
+        for (const patch of [{budget_value_1:0},{budget_value_1:'10000'},
+          {budget_kind:'unknown'},{experience_target_raw:false}]) {
+          expect(validate({...turn,requirement_patch:{...turn.requirement_patch,...patch}})).toBe(false);
+        }
+        expect(validate({...turn,confirmations:{...turn.confirmations,accept_over_target_budget:'yes'}})).toBe(false);
+      }
     }
   });
+});
+
+it('uses one native Responses call for official SOL tools in Chat mode', async () => {
+  vi.stubEnv('OPENAI_API_KEY', 'offline-test-only');
+  vi.stubEnv('OPENAI_BASE_URL', 'https://api.openai.com/v1');
+  vi.stubEnv('OPENAI_MODEL', 'gpt-6.2-sol');
+  vi.stubEnv('OPENAI_API_PROTOCOL', 'chat_completions');
+  const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(Response.json({object:'response',output:[]}));
+  vi.stubGlobal('fetch', mockFetch);
+  const {openaiClient} = await import('@/lib/openai');
+  await openaiClient.call({mode:'decide',context:{},tools:['query_products','query_game_rules']},new AbortController().signal);
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+  const [url,init] = mockFetch.mock.calls[0]!;
+  expect(String(url)).toBe('https://api.openai.com/v1/responses');
+  expect(JSON.parse(String(init?.body))).toMatchObject({
+    reasoning:{effort:'low'},tool_choice:'required',parallel_tool_calls:true,
+    tools:[{type:'function',strict:true,name:'query_products'},{type:'function',strict:true,name:'query_game_rules'}],
+  });
+});
+
+it.each(['chat_completions', 'responses'] as const)('keeps explicitly selected models’ sampling settings on %s', async protocol => {
+  vi.stubEnv('OPENAI_API_KEY', 'offline-test-only');
+  vi.stubEnv('OPENAI_BASE_URL', 'https://offline.invalid/v1');
+  vi.stubEnv('OPENAI_MODEL', 'custom-compatible-model');
+  vi.stubEnv('OPENAI_API_PROTOCOL', protocol);
+  const response = protocol === 'chat_completions'
+    ? {choices:[{message:{content:'{}'}}]} : {object:'response',output:[]};
+  const mockFetch = vi.fn<typeof fetch>().mockImplementation(async () => Response.json(response));
+  vi.stubGlobal('fetch', mockFetch);
+  const {openaiClient} = await import('@/lib/openai');
+  for (const mode of ['parse','batch'] as const) {
+    await openaiClient.call({mode,context:{}},new AbortController().signal);
+  }
+  const requests = mockFetch.mock.calls.map(([,init]) => JSON.parse(String(init?.body)));
+  expect(requests.map(request => request.temperature)).toEqual([0,0.2]);
+  for (const request of requests) {
+    expect(request).not.toHaveProperty('reasoning');
+    expect(request).not.toHaveProperty('reasoning_effort');
+  }
 });
 
 it('discards gateway error details and headers while preserving retry classification', async () => {
