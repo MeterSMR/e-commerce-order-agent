@@ -48,3 +48,16 @@
 - 测试：纯文档更新，尚未进入代码实现阶段，无应用或单元测试执行记录。
 - 剩余限制：`docs/05_Evaluation.md` 待评审；部分建议阈值（`R01`/`R02`/`R04`、行动决策合理率、耗时 P50/P95 及单任务成本上限）待 PM 最终拍板锁定；后续按 `docs/06_Development_Plan.md` 推进实现与实测。
 
+## 2026-11-30 编写 V1.0 技术与交互工程规格（docs/07_Spec.md）
+
+- 任务：衔接 `02_PRD.md`（v1.0）、`03_Agent_Harness.md`（v0.7）、`04_Data_Tools.md`（V1.0）、`05_Evaluation.md`（V1.0 初稿）与 `06_Development_Plan.md`，编写面向研发及 Codex 直接落地的工程规格文档 `docs/07_Spec.md`。
+- 变更：
+  - 新增 `docs/07_Spec.md`（v1.0，状态标为“初稿待评审”），覆盖依赖清单与文件级目录规划、核心 TypeScript 接口（对齐 `products.json` / `game-rules.json` 与工具契约）、6 类交互分流与非流式 API 契约（含 `request_id + requirement_revision + session_epoch` 并发与迟到响应保护）、OpenAI 官方 API（默认 `gpt-6.2-sol`）三种调用模式 Schema 与 `03 Harness` 6.1 工程保护参数、桌面端 `920px` 侧边浮窗 UI/UX 与程序直填规范、对齐 `05_Evaluation.md` 5.2 的 Trace JSONL 脱敏结构及 M1–M5 最小开工任务拆解。
+  - 按 PM 确认修订 `docs/07_Spec.md` 交互细节：存储容量 `1000GB` 展示为 `1TB`、较长机型名 UI 限 2 行折断末尾后缀加省略号（`title` 悬浮保留全称）、V1.0 不支持历史对话查看且换批/改条件后直接清空旧批次与旧对比表（不做只读历史回看态）；确认非流式整包响应、Demo 模拟宿主页与首页 2 句示例问法、处理中允许“重新开始”。
+  - 面向 Codex 自主编码进一步补全 `docs/07_Spec.md`：增加工程配置与 Vitest `server-only` 避坑契约（1.4）、离线 ETL 表格关联/日期转换/OS 映射/自检断言规格（1.5）、`src/rules/` 确定性函数签名与边界算法（2.5）、`src/agent/harness.ts` 端到端主流程伪代码（3.5）、三种模式 Prompt 包装与 C4 精确正则黑名单（4.5–4.6）、920px 桌面端线框/前端状态机/`data-testid` 契约（5.5）、对齐 `05_Evaluation.md` `U01–U12`/`E01–E22`/`B01–B05` 并经 28 SKU 数据数学核验的 L1–L3 黄金测试用例矩阵（6.4）以及第 8 章 Codex 执行红线与里程碑门禁。
+  - 保留 `docs/05_Evaluation.md` 初稿待评审状态与 `data/` 5 份原始静态文件不变（含 `ZOL-2130961` 按原表照读）。
+- 验证：核查 `docs/07_Spec.md` 全部 JSON 示例语法、Markdown 代码围栏闭合性、`04_Data_Tools.md` 全部 89 个运行时字段键覆盖及 `05_Evaluation.md` 5.2 全部 Trace 必记字段对齐，并用脚本对黄金测试用例与 `data/` 原始表交叉验证 100% 一致。
+- 测试：纯文档规格交付，尚未初始化 `package.json` 或执行应用/单元测试。
+- 剩余限制：`docs/07_Spec.md` 初稿待最终评审签收；实际接入 `gpt-6.2-sol` 时需核验目标端点对 `chat.completions` / `responses` 协议及 Strict Structured Outputs 的实测兼容表现；代码实现从 M1（脚手架与离线 ETL）起待启动。
+
+
