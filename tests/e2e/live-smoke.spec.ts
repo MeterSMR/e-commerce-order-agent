@@ -1,5 +1,5 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
-import { mkdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { archiveLiveTurn, type Summary } from './live-evidence';
 import path from 'node:path';
 import type {
@@ -94,34 +94,9 @@ class LiveSession {
   }
 }
 
-// Capture only the approved synthetic cases, once per evaluation. A long card or
-// table is captured in overlapping viewport slices with its actual header/footer.
-async function capturePmSample(page: Page, info: TestInfo, sample: string, testId: string, session: unknown) {
-  if (info.repeatEachIndex !== 0) return;
-  expect(session).toMatch(/^[a-f0-9]{12}$/);
-  const dir = path.resolve('evidence/screenshots/live', sample + '-' + session);
-  await mkdir(dir, { recursive: true });
-  const target = page.getByTestId(testId);
-  await expect(target).toBeVisible();
-  const bounds = await target.evaluate(element => {
-    const scroller = element.closest('.timeline')!;
-    const top = element.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
-    const height = scroller.clientHeight;
-    return { top: Math.max(0, top - 8), end: Math.max(0, top + element.clientHeight + 8 - height), step: Math.max(1, height - 24) };
-  });
-  for (let top = bounds.top, i = 1; ; top = Math.min(top + bounds.step, bounds.end), i++) {
-    await target.evaluate((element, y) => { element.closest('.timeline')!.scrollTop = y; }, top);
-    const file = path.join(dir, 'view-' + i + '.png');
-    await page.getByTestId('widget-panel').screenshot({ path: file, animations: 'disabled' });
-    await info.attach(sample + '-' + i, { path: file, contentType: 'image/png' });
-    if (top >= bounds.end) break;
-  }
-}
-
 test('E01-E02 S01 明确需求与完整分批', async ({page},info)=>{
   const live = await new LiveSession(page,info).init();
   expect(skuIds(await live.message(reference,'recommendation'))).toEqual(batches[0]);
-  await capturePmSample(page, info, 'T1-E01', 'recommendation-batch', live.end.session_id);
   expect(live.end.tool_call_count).toBe(2);
   for (const ids of batches.slice(1)) {
     expect(skuIds(await live.click('load-more-btn','recommendation'))).toEqual(ids);
@@ -212,7 +187,6 @@ for (const [id,question,category] of [
     expect(r.unable_to_recommend?.reason_category).toBe(category);
     if (id==='E10') expect(r.unable_to_recommend?.explanation).toMatch(/位数|64\s*位/);
     await expect(page.getByTestId('error-retry-btn')).toHaveCount(0);
-    if (id === 'E10') await capturePmSample(page, info, 'T4-E10', 'unable-to-recommend-card', live.end.session_id);
   });
 }
 
@@ -230,7 +204,6 @@ test('E13-E14 S05 比较、跨批与跨游戏单款追问',async ({page},info)=>
   for (const id of pair) await page.getByTestId('compare-checkbox-'+id).check();
   const ui = await live.click('compare-submit-btn','comparison');
   expect(ui.comparison_table?.sku_ids).toEqual(pair);
-  await capturePmSample(page, info, 'T2-E13', 'comparison-table', live.end.session_id);
   expect(live.end.tool_call_count).toBe(0);
   const natural = await live.message('对比前两款','comparison');
   expect(natural.comparison_table?.sku_ids).toEqual(pair);
@@ -255,7 +228,6 @@ test('E15 S06 提高硬上限重新纳入已排除候选', async ({page},info)=>
   await live.message('预算9000以内，内存至少32GB，玩英雄联盟','unable_to_recommend');
   const r = await live.message('预算改成10000，其他不变','recommendation');
   expect(skuIds(r)).toEqual(['ZOL-2128664','ZOL-2130961']);
-  await capturePmSample(page, info, 'T3-E15', 'recommendation-batch', live.end.session_id);
   expect(live.end.tool_call_count).toBe(0);
 });
 

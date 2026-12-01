@@ -87,6 +87,6 @@ Playwright 自行在本机启动服务，离线和真实模型测试分别使用
 
 本地完成安装与浏览器准备后，在 `.env.local` 配好可访问的模型端点与 Key，执行 `npm run test:e2e:live`。该命令会加载服务端环境变量并运行 19 个浏览器场景，每个场景执行 3 次。无 Key 时全部自动跳过。请使用支持严格结构化输出与工具调用的端点。
 
-每轮生成 JSONL Trace，测试按请求核对推荐事实、27 个评测字段及脱敏情况。通过关联的轮次归档到 `evidence/traces/eval-*.jsonl`（可设置 `TRACE_DIR`）。普通会话写入已被 Git 忽略的 `local-*.jsonl`，模拟测试轨迹标记 `mock_llm`。默认关闭原始用户文本，费用在未配置单价时记录为 `null`。首次重复中的推荐、对比、改条件和证据不足页面截图存于 `evidence/screenshots/live/`，与 Trace 共享匿名会话标识，供产品经理按评估方案复核文案。
+每轮生成 JSONL Trace，测试按请求核对推荐事实、27 个评测字段及脱敏情况。通过关联的轮次归档到 `evidence/traces/eval-*.jsonl`（可设置 `TRACE_DIR`）。普通会话写入已被 Git 忽略的 `local-*.jsonl`，模拟测试轨迹标记 `mock_llm`。默认关闭原始用户文本，费用在未配置单价时记录为 `null`。
 
 [M5 官方模型验收报告](evidence/evaluations/2026-12-01_m5-live.md) · [研发与门禁记录](evidence/development-log.md) · [评估方案与用例](docs/05_Evaluation.md) · [服务端配置模板](.env.example)
