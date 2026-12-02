@@ -30,7 +30,9 @@
 | **[02 PRD](docs/02_PRD.md)** | **What：产品应该做什么？** | **4 款游戏范围、功能规则、侧边浮窗交互与验收标准（修订评审中）** |
 | [03 Agent Harness](docs/03_Agent_Harness.md) | How：Agent 如何实现？ | 交互分流、3 种调用模式、状态管理、发布四道检查与 System Prompt（修订评审中） |
 | [04 Data & Tools](docs/04_Data_Tools.md) | With What：依赖什么？ | 5 份只读源数据、2 份运行时 JSON、2 个只读工具与确定性规则（初稿待评审） |
-| [05 Evaluation](docs/05_Evaluation.md) | How Well：效果怎么样？ | 三层测试、指标分母、B01–B05 红线、U01–U12 / E01–E22 用例与 Trace 字段（初稿待评审） |
+| [05 Evaluation（PM 用）](docs/05_Evaluation.md) | How Well：产品效果达标吗？ | 结果分母规则、五个评测维度与门槛、五条一票否决红线（B01–B05）、两档跑法与 PM 12 项文案评审（初稿待评审） |
+| [05b Dev Verification（研发用）](docs/05b_Dev_Verification.md) | Verify：研发如何自检提测？ | 5 步前置检查、L1 规则单测（U01–U12）、L2 机制测试（H01–H12）、运行日志字段与复测规则（初稿待评审） |
+| [05c 100 条评测用例表（Excel）](docs/05c_Eval_Cases_100_V1.0.xlsx) | Cases：具体测哪些用户场景？ | 基于本地 28 款商品与 4 款游戏核验的 100 条结构化产品评测用例（6 个工作表，C001–C100，含 30 条核心用例） |
 | **[07 Spec](docs/07_Spec.md)** | **Build：如何直接敲代码？** | **依赖与目录、TS 接口、API 契约、OpenAI Schema、920px 浮窗规格、M1–M5 任务与 Codex 红线（初稿待评审）** |
 
 ## 目录导航

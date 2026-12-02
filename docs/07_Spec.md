@@ -8,7 +8,7 @@
 | 产品版本 | V1.0 MVP |
 | 文档版本 | v1.0 |
 | 文档状态 | 初稿待评审 |
-| 对齐上游 | `02_PRD.md`（v1.0）、`03_Agent_Harness.md`（v0.7）、`04_Data_Tools.md`（V1.0）、`05_Evaluation.md`（V1.0 初稿）、`06_Development_Plan.md` |
+| 对齐上游 | `02_PRD.md`（v1.0）、`03_Agent_Harness.md`（v0.7）、`04_Data_Tools.md`（V1.0）、`05_Evaluation.md` / `05b_Dev_Verification.md` / `05c_Eval_Cases_100_V1.0.xlsx`（V1.0 初稿）、`06_Development_Plan.md` |
 | 目标读者 | 全栈 / Agent 研发（含 Codex 等编码代理）与 QA，用于直接对照编码实现 |
 
 ### 已拍板基线（本文直接按此落地）
@@ -1623,7 +1623,7 @@ export interface WidgetClientState {
 
 ### 6.1 Trace 写入结构（`evidence/traces/<run_id>.jsonl`）
 
-严格对齐 `03_Agent_Harness.md` 7.1 与 `05_Evaluation.md` 5.2 全部 5 类必记字段。单次会话对应一个 `<run_id>`（本地运行 `local-YYYYMMDD-<session前8位>.jsonl`，评测运行 `eval-YYYYMMDD-<case_id>.jsonl`），每条事件占 1 行 JSON（其中 `turn_end` 汇总行必须完整覆盖 `05_Evaluation.md` 5.2 全部评测汇总键，方便评测脚本单行聚合）：
+严格对齐 `03_Agent_Harness.md` 7.1 与 `05b_Dev_Verification.md` 第五章全部 5 类必记字段。单次会话对应一个 `<run_id>`（本地运行 `local-YYYYMMDD-<session前8位>.jsonl`，评测运行 `eval-YYYYMMDD-<case_id>.jsonl`），每条事件占 1 行 JSON（其中 `turn_end` 汇总行必须完整覆盖 `05b_Dev_Verification.md` 第五章全部评测汇总键，方便评测脚本单行聚合）：
 
 ```typescript
 export type TraceEventType =
@@ -1734,7 +1734,7 @@ export interface TurnEndPayload {
 ### 6.2 脱敏、隐私与提交红线
 
 1. **严禁写入 Trace 的字段**：`OPENAI_API_KEY`、HTTP `Authorization` 头、任何模型隐藏思维链（`reasoning` / `reasoning_content`）、系统环境变量全集、全量 28 款原始商品表。
-2. **默认不存完整用户输入**：日常本地运行保持 `TRACE_INCLUDE_RAW_USER_TEXT=false`，仅记录输入长度、SHA-256 前缀与结构化 `EffectiveRequirements` 变更 diff；跑 `05_Evaluation.md` 合成评测集时显式设 `TRACE_INCLUDE_RAW_USER_TEXT=true` 方便复盘。
+2. **默认不存完整用户输入**：日常本地运行保持 `TRACE_INCLUDE_RAW_USER_TEXT=false`，仅记录输入长度、SHA-256 前缀与结构化 `EffectiveRequirements` 变更 diff；跑 `05c_Eval_Cases_100_V1.0.xlsx` 合成评测集时显式设 `TRACE_INCLUDE_RAW_USER_TEXT=true` 方便复盘。
 3. **Git 提交规则**：在 `.gitignore` 中忽略 `evidence/traces/local-*.jsonl`，只将经人工确认脱敏的评测轨迹 `evidence/traces/eval-*.jsonl` 作为交付证据提交。
 
 ### 6.3 紧接开工的最小任务拆解（对齐 `06_Development_Plan.md`）
@@ -1747,13 +1747,13 @@ export interface TurnEndPayload {
 | **M2：确定性规则与 L1 单测** | 阶段 3 核心 | `src/rules/{hard-constraints,game-suitability,qualification,ranking,compare-validator,publish-gate,view-model}.ts`、`src/tools/{types,query-products,query-game-rules}.ts`、`tests/rules/*.test.ts` | `npx vitest run tests/rules/` 全绿，覆盖：5 种预算边界（含 `ZOL-2164760` 跨区间、`ZOL-2121879` 条件价）、6 维适配与 `ZOL-1295682` Win10 `UNKNOWN`、`cpu_mark` 排序与 `g3d_mark` 不兜底、C1–C4 全部拦截分支 |
 | **M3：Agent Harness 与 L2 模拟测试** | 阶段 4 | `src/lib/{env,openai,trace}.ts`、`src/agent/*.ts`、`tests/agent/*.test.ts` | `npx vitest run tests/agent/` 全绿（注入 Mock `LlmClient`），逐条通过 `03 Harness` 7.2 的 `H01–H12` 全部机制验证（3 轮拦截、模式 2 锁需求、待确认拦 `R01`、瞬时重试 1 次、失败保旧批 vs 改条件不恢复、并发锁与迟到响应丢弃） |
 | **M4：API Route 与桌面端侧边浮窗 UI** | 阶段 2 & 5 | `src/app/api/agent/{turn,reset}/route.ts`、`src/app/{layout,page}.tsx`、`src/components/*.tsx` | `npm run dev` 启动本地服务；联调 `POST /api/agent/turn` 与 `reset`；验证收起/展开 `920px`、首页空态隐藏摘要与页底提示、3 卡并排与 2–3 款对比表无横向滚动、`R02` 无重试与 `R04` 最多 1 次重试 |
-| **M5：真实模型联调、L3 E2E 与评测准备** | 阶段 5 & 6 | `tests/e2e/*.spec.ts`、同步更新 `README.md` 与 `evidence/development-log.md`、归档脱敏 Trace 与截图 | 配置本地 `.env.local`（`OPENAI_MODEL=gpt-6.2-sol`）跑通 `02 PRD` `S01–S07` 及 `05_Evaluation.md` `E01–E22`（`B01–B05` 0 命中）；运行 `npx playwright test`；按 `05_Evaluation.md` 第 6 章归档实测结果 |
+| **M5：真实模型联调、L3 E2E 与评测准备** | 阶段 5 & 6 | `tests/e2e/*.spec.ts`、同步更新 `README.md` 与 `evidence/development-log.md`、归档脱敏 Trace 与截图 | 配置本地 `.env.local`（`OPENAI_MODEL=gpt-6.2-sol`）跑通 `02 PRD` `S01–S07` 及 `05c_Eval_Cases_100_V1.0.xlsx` 核心与全量用例（`05_Evaluation.md` 红线 `B01–B05` 0 命中）；运行 `npx playwright test`；按 `05_Evaluation.md` 第 6 章归档实测结果 |
 
-### 6.4 L1 / L2 / L3 黄金测试用例矩阵（基于真实 28 SKU 数据，对齐 `05_Evaluation.md`）
+### 6.4 L1 / L2 / L3 黄金测试用例矩阵（基于真实 28 SKU 数据，对齐 `05_Evaluation.md` / `05b_Dev_Verification.md` / `05c_Eval_Cases_100_V1.0.xlsx`）
 
-以下真值用例均由 `data/` 真实目录核验得出，直接作为 `tests/` 必写基线，并与 `docs/05_Evaluation.md` 第 3 章 `U01–U12`（L1）、`E01–E22`（L2/L3）及 `B01–B05` 红线一一对应：
+以下真值用例均由 `data/` 真实目录核验得出，直接作为 `tests/` 必写基线，并与 `docs/05b_Dev_Verification.md`（`U01–U12`、`H01–H12`、`E18–E20/E22`）、`docs/05c_Eval_Cases_100_V1.0.xlsx`（`C001–C100`，含 30 条 `[核心·Exx]`）及 `docs/05_Evaluation.md` 红线 `B01–B05` 一一对应：
 
-#### 1. L1 确定性规则单测（`tests/rules/`，无 LLM 依赖，覆盖 `05_Evaluation.md` `U01–U12`）
+#### 1. L1 确定性规则单测（`tests/rules/`，无 LLM 依赖，覆盖 `05b_Dev_Verification.md` `U01–U12`）
 
 | 编号 | 对应评测 | 输入条件（加载真实 `products.json` + `game-rules.json`） | 必须断言的精确结果 |
 | --- | --- | --- | --- |
@@ -1770,7 +1770,7 @@ export interface TurnEndPayload {
 
 #### 2. L2 Harness 机制模拟测（`tests/agent/`，注入 Mock `LlmClient`，零外网调用）
 
-必须逐条覆盖 `03_Agent_Harness.md` 7.2 的 **`H01–H12`** 及 `05_Evaluation.md` 中 L2 用例（`E02/E09/E13/E17/E18/E19/E20/E22`）：
+必须逐条覆盖 `03_Agent_Harness.md` 7.2 的 **`H01–H12`** 及 `05b_Dev_Verification.md` 中 L2 用例（`E18/E19/E20/E22` 及 `H01–H12` 机制断言）：
 - `H01`：`reset` 0 次 LLM 调用；`load_more` 与 `compare` 跳过模式 1 与工具查数直接进模式 3；`load_more` 批完 0 次调用；`retry` 跳过模式 1 复用失败快照且限 1 次。
 - `H02`：自然语言“重新开始 / 查看更多 / 结束”快捷分流；同义改写（“一万以内”→“最高 10000 元”）不递增 `requirement_revision`、不清空当前批。
 - `H03`：信息充分直接并发调 `query_products + query_game_rules` 出推荐；缺必玩游戏精准提 1 问返回 `R03`。
@@ -1787,7 +1787,7 @@ export interface TurnEndPayload {
 #### 3. L3 桌面端 E2E 闭环（`tests/e2e/`，Playwright `viewport: { width: 1280, height: 800 }`）
 
 - **形态与无横向滚动断言**：初始仅见 `widget-launcher` → 点击展开 `widget-panel`（`width === 920`）→ 首页隐藏 `condition-summary`、`widget-reset-btn`、`price-disclaimer` → 点击 `example-prompt-0` 仅填入 `chat-input` 不自动发送 → 展示 3 张商品卡后断言 `panel.scrollWidth <= panel.clientWidth` → 勾选 2 款及 3 款点击 `compare-submit-btn` 展示 `comparison-table` 后再次断言 `table.scrollWidth <= table.clientWidth`（0 横向滚动）。
-- **状态隔离与清空断言**：换批（`load-more-btn`）或改条件后旧批次与旧对比表立即清除（无旧卡片/旧对比表残留）；`R02` 卡片不存在 `error-retry-btn`；`R04` 卡片存在 `error-retry-btn` 且点击失败后消失；刷新页面（`page.reload()`）回到空白首页；真实模型跑通 `05_Evaluation.md` `E01–E22` 且红线 `B01–B05` 零命中。
+- **状态隔离与清空断言**：换批（`load-more-btn`）或改条件后旧批次与旧对比表立即清除（无旧卡片/旧对比表残留）；`R02` 卡片不存在 `error-retry-btn`；`R04` 卡片存在 `error-retry-btn` 且点击失败后消失；刷新页面（`page.reload()`）回到空白首页；真实模型跑通 `05c_Eval_Cases_100_V1.0.xlsx` 核心及全量用例且 `05_Evaluation.md` 红线 `B01–B05` 零命中。
 
 ---
 
@@ -1806,7 +1806,7 @@ export interface TurnEndPayload {
 ### 7.2 实现阶段待核验项
 
 1. **`gpt-6.2-sol` 实际端点协议**：本文默认 `chat.completions.create`（`OPENAI_API_PROTOCOL=chat_completions`）并在 `src/lib/openai.ts` 预留 `responses` 适配分支；进入 M5 真实模型联调拿到真实 Key 后第一时间核验目标端点对 `strict: true` Structured Outputs 与 `parallel_tool_calls` 的兼容表现。
-2. **上游文档状态保持**：`docs/05_Evaluation.md`（V1.0 初稿待评审）的 Trace 5.2 必记字段与 `U01–U12`/`E01–E22`/`B01–B05` 已与本文对齐，但不修改其“初稿待评审”状态；部分建议阈值待 PM 最终评审拍板。
+2. **上游文档状态保持**：`docs/05_Evaluation.md` 与 `docs/05b_Dev_Verification.md`（V1.0 初稿待评审）的 Trace 必记字段、验收红线 `B01–B05` 与 `U01–U12` / `05c_Eval_Cases_100_V1.0.xlsx`（`C001–C100`）已与本文对齐，但不修改其“初稿待评审”状态；单任务费用上限待首次全量实测后锁定。
 
 ---
 
@@ -1819,7 +1819,7 @@ export interface TurnEndPayload {
 2. `docs/07_Spec.md`（本文：唯一工程落地蓝图）
 3. `docs/03_Agent_Harness.md` 第 5 章（原封不动复制 System Prompt 到 `src/agent/prompts.ts`）
 4. `scripts/audit_v1_data.py`（复用全部 Excel/CSV/基准分清洗逻辑编写 `scripts/build_v1_runtime_data.py`）
-5. 编写测试与验收时对照 `docs/05_Evaluation.md`（`U01–U12`、`E01–E22`、`B01–B05`、`5.2`）；遇业务边界疑问再查 `docs/02_PRD.md` 与 `docs/04_Data_Tools.md`
+5. 编写测试与验收时对照 `docs/05b_Dev_Verification.md`（`U01–U12`、`H01–H12`、Trace 必记字段）、`docs/05_Evaluation.md`（`B01–B05` 与验收门槛）及 `docs/05c_Eval_Cases_100_V1.0.xlsx`（`C001–C100`）；遇业务边界疑问再查 `docs/02_PRD.md` 与 `docs/04_Data_Tools.md`
 
 ### 8.2 严禁触碰的 8 条红线
 1. **严禁修改 `data/` 下 5 份原始静态文件**（含 `ZOL-2130961` 的 `1.2kg`/`165Hz` 原样照读）。
@@ -1833,9 +1833,9 @@ export interface TurnEndPayload {
 
 ### 8.3 分里程碑自检门禁（按顺序完成，每步跑通命令再进下一步）
 - **M1 完成门槛**：`npm run etl` 退出码 0 → `npm run audit:data` 退出码 0 → `npm run typecheck` 退出码 0。
-- **M2 完成门槛**：`npm run test:rules` 全部通过（覆盖 `T-L1-01 ~ T-L1-10` 与 `05_Evaluation.md` `U01–U12`）→ `npm run typecheck` 退出码 0。
+- **M2 完成门槛**：`npm run test:rules` 全部通过（覆盖 `T-L1-01 ~ T-L1-10` 与 `05b_Dev_Verification.md` `U01–U12`）→ `npm run typecheck` 退出码 0。
 - **M3 完成门槛**：`npm run test:agent` 全部通过（覆盖 `H01 ~ H12`）→ `npm run typecheck` 退出码 0。
 - **M4 完成门槛**：`npm run build` 成功（零客户端误导入 `server-only` 报错）→ 本地启动 `npm run dev` 验证 UI 渲染与交互。
-- **M5 完成门槛**：配置本地 `.env.local` 后跑通 `npm run test:e2e`（或先用 Mock API 跑通全部 UI/布局 E2E，再以真实 `OPENAI_API_KEY` 跑通 4 款游戏与 `E01–E22`），同步更新 `README.md` 与 `evidence/development-log.md`（仅记录真实执行的命令与输出）。
+- **M5 完成门槛**：配置本地 `.env.local` 后跑通 `npm run test:e2e`（或先用 Mock API 跑通全部 UI/布局 E2E，再以真实 `OPENAI_API_KEY` 跑通 4 款游戏与 `05c_Eval_Cases_100_V1.0.xlsx` 核心及全量用例），同步更新 `README.md` 与 `evidence/development-log.md`（仅记录真实执行的命令与输出）。
 
 
