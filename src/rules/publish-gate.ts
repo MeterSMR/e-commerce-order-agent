@@ -28,10 +28,17 @@ const performanceFeedback = '请删除命中的性能承诺或营销词，包括
 
 export const C3_CARD_NO_SCORE_REGEX = /性能分|PassMark|G3D/i;
 
-export function isBundledMultiQuestion(question: string): boolean {
+function bundledQuestionFeedback(question: string): string | null {
   const qMarks = (question.match(/[?？]/g) ?? []).length;
-  if (qMarks > 1) return true;
-  return /(另外|顺便|同时|以及).{0,12}(吗|呢|什么|多少|哪|是否)/.test(question);
+  if (qMarks > 1) return '本句包含多个问号，请合并为只带一个问号的单句。';
+  if (/(另外|顺便).{0,12}(吗|呢|什么|多少|哪|是否)/.test(question)) {
+    return '请删除“另外/顺便”等追加发问词及其引出的额外问题，只针对当前单个缺口提问。';
+  }
+  return null;
+}
+
+export function isBundledMultiQuestion(question: string): boolean {
+  return bundledQuestionFeedback(question) !== null;
 }
 
 export interface GateInput {
@@ -129,8 +136,10 @@ export function runPublishGate(input: GateInput): PublishGateResult {
   }
   if (recommending && (!batch || batch.cards.length < 1 || batch.cards.length > 3)) fail('C4', 'CARD_COUNT', '每批仅限一至三款');
   if (comparing && (!table || table.columns.length < 2 || table.columns.length > 3)) fail('C4', 'COLUMN_COUNT', '每表仅限两至三款');
-  if (kind === 'clarification' && (!res.assistant_text?.trim() || isBundledMultiQuestion(res.assistant_text))) {
-    fail('C4', 'BUNDLED_QUESTION', '每次只询问一个缺口');
+  if (kind === 'clarification') {
+    const question = res.assistant_text?.trim();
+    const feedback = question ? bundledQuestionFeedback(question) : '澄清问句为空，请针对当前缺口写一个问题。';
+    if (feedback) fail('C4', 'BUNDLED_QUESTION', feedback);
   }
   if (session.clarification_used >= 3 && (kind === 'qa_answer' || kind === 'unable_to_recommend')) {
     const stopTexts = [res.assistant_text, res.unable_to_recommend?.explanation, ...(res.unable_to_recommend?.next_steps ?? [])];

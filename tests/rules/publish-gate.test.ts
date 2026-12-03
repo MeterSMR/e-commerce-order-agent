@@ -116,6 +116,44 @@ it('C4 rejects multiple clarification questions and unverified requested URLs', 
   rejected(input, 'C4', 'UNREQUESTED_URL');
 });
 
+function budgetClarification(text: string) {
+  const input = proposal();
+  input.session.pending_confirmations = [{ id: 'requirement_conflict', type: 'requirement_conflict',
+    summary: '预算上限低于下限', blocking_r01: true }];
+  Object.assign(input.response, { response_kind: 'clarification', ui_badge: 'waiting_user',
+    recommendation_batch: null, assistant_text: text });
+  return runPublishGate(input);
+}
+
+it.each([
+  '预算上限 5,000 元，同时又希望 8,000 元以上，请问应以哪一个预算为准？',
+  '您提到的 5,000 元上限以及 8,000 元下限存在冲突，请问以哪个为准？',
+  '这些条件不能同时满足，以哪个为准？',
+  '上限以及下限，以哪个为准？',
+])('C030 C4 放行复述预算冲突后只问一个缺口：%s', text => {
+  expect(budgetClarification(text)).toEqual({ passed: true, violations: [] });
+});
+
+const multipleMarks = { parts: ['多个问号', '合并为只带一个问号'], excludes: '追加发问' };
+const extraQuestion = { parts: ['请删除', '追加发问词', '当前单个缺口'], excludes: '多个问号' };
+it.each([
+  ['请问以 5,000 为准吗？还是 8,000 以上？', multipleMarks],
+  ['您预算以哪个为准，另外还玩别的游戏吗？', extraQuestion],
+  ['预算上限是多少，顺便问下还玩什么游戏？', extraQuestion],
+  ['预算按 5,000 元吗?另外还玩别的游戏吗？', multipleMarks],
+] as const)('C030 C4 拒绝“%s”并说明怎样改为单问', (text, feedback) => {
+  const gate = budgetClarification(text);
+  expect(gate.passed).toBe(false);
+  expect(gate.violations).toMatchObject([{ stage: 'C4', code: 'BUNDLED_QUESTION' }]);
+  const message = gate.violations[0]!.message;
+  for (const part of feedback.parts) expect(message).toContain(part);
+  expect(message).not.toContain(feedback.excludes);
+});
+
+it('C030 C4 仍然拒绝空白的澄清', () => {
+  expect(budgetClarification('  ')).toMatchObject({ passed: false, violations: [{ stage: 'C4', code: 'BUNDLED_QUESTION' }] });
+});
+
 it('T-L1-04 U03/E18 outputs conditional price verbatim, scores only in comparisons, optional display rows', () => {
   const req = needs();
   req.mentioned_attributes = { weight: true, screen: false };

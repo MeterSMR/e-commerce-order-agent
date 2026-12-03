@@ -1469,13 +1469,21 @@ export const C4_BANNED_PATTERNS: Array<{ code: string; regex: RegExp; skipWhenAl
 /** 单卡文案额外禁止出现“性能分”（PRD 规定仅对比表展示性能分） */
 export const C3_CARD_NO_SCORE_REGEX = /性能分|PassMark|G3D/i;
 
-/** 澄清问题单问校验：问号数 > 1 或包含典型多问捆绑连接词即拦截 */
-export function isBundledMultiQuestion(question: string): boolean {
+function bundledQuestionFeedback(question: string): string | null {
   const qMarks = (question.match(/[?？]/g) ?? []).length;
-  if (qMarks > 1) return true;
-  return /(另外|顺便|同时|以及).{0,12}(吗|呢|什么|多少|哪|是否)/.test(question);
+  if (qMarks > 1) return '本句包含多个问号，请合并为只带一个问号的单句。';
+  if (/(另外|顺便).{0,12}(吗|呢|什么|多少|哪|是否)/.test(question)) {
+    return '请删除“另外/顺便”等追加发问词及其引出的额外问题，只针对当前单个缺口提问。';
+  }
+  return null;
+}
+
+export function isBundledMultiQuestion(question: string): boolean {
+  return bundledQuestionFeedback(question) !== null;
 }
 ```
+
+C4 打回澄清草稿时，将对应的修改提示随 `BUNDLED_QUESTION` 返回给模型。问号按中英文合计，优先检查。单问中用“同时”或“以及”说明两项条件冲突可以放行。
 
 > 动态映射名补充拦截：C4 同时检查当前批次或目录中所有 `cpu_matched_name !== specs.cpu_model`、`gpu_matched_name !== specs.gpu_model` 的后台映射名（如 `"Apple A18 Pro (MacBook Neo)"`），命中即报 `BACKEND_MAPPING_NAME_LEAK` 打回重写。
 
