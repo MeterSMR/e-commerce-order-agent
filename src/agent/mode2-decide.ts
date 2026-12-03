@@ -4,7 +4,7 @@ import type { UnableToRecommendVM } from '@/lib/types';
 import { resolveNaturalLanguageCompare } from '@/rules/compare-validator';
 import { sliceNextBatch } from '@/rules/ranking';
 import {
-  ActionSchemas, AskClarificationArgsSchema, QueryGameRulesArgsSchema, QueryProductsArgsSchema,
+  ActionSchemas, AskClarificationArgsSchema, CapabilityClarificationArgsSchema, QueryGameRulesArgsSchema, QueryProductsArgsSchema,
   SubmitReplyArgsSchema, type ActionName, type ParsedTurnOutput,
 } from './schemas';
 import { asksSources, buildWriteContext, makeResponse, productIndex, relevantRules, ruleStats, sourceUrls, type TurnRuntime } from './context-builder';
@@ -63,10 +63,17 @@ function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
   const refused = parsed.user_refused_clarification ||
     (parsed.confirmations.accept_over_target_budget === false && pending.some(g => g.type === 'over_target_budget')) ||
     (parsed.confirmations.accept_verifiable_experience_scope === false && pending.some(g => g.type === 'experience_scope'));
+  const awaitedGap = pending.find(g => g.type === session.awaiting_clarification);
+  const waitingAside = awaitedGap && !rt.changedFields.length &&
+    parsed.intents.every(i => i === 'ask_capabilities' || i === 'off_topic');
+  const resumeGap = waitingAside && !refused && parsed.intents.length === 1 && parsed.intents[0] === 'ask_capabilities'
+    ? awaitedGap : null;
   let expected: ReplyKind = intent.kind === 'comparison' ? 'comparison' : 'qa_answer';
   let reason: Reason | null = null;
   let ids = intent.ids;
-  if (shopping) {
+  if (resumeGap) {
+    expected = 'clarification';
+  } else if (shopping || waitingAside) {
     if (unsupported) reason = 'out_of_scope';
     else if (pending.length && (refused || session.clarification_used >= 3)) {
       reason = session.clarification_used >= 3 ? 'clarification_exhausted' : pending.some(g => g.type === 'requirement_conflict') ? 'conflict'
@@ -91,9 +98,15 @@ function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
   const canQuery = !reason && !(shopping && needsUserRequirements);
   if (canQuery && !verifyTier && ((shopping && !session.catalog_loaded) || lookupSku)) allowed.push('query_products');
   if (canQuery && unread.length) allowed.push('query_game_rules');
-  if (expected === 'clarification' && session.clarification_used < 3) allowed.push('ask_clarification');
+  if (expected === 'clarification' && (session.clarification_used < 3 || resumeGap)) allowed.push('ask_clarification');
   allowed.push('submit_reply');
-  return { expected, reason, ids, missingProducts, hint: intent.hint, shopping, needs, unread, allowed, stats };
+  let hint = intent.hint;
+  if (resumeGap) {
+    const lastQuestion = session.history.findLast(turn => turn.role === 'assistant' && turn.outcome === 'R03')?.text;
+    hint = `先在 answer_text 中简答用户问到的内容。问支持范围时列出游戏全名：${capabilities}问判断规则时，说明将电脑配置与游戏收录档位逐项核对，只能判断配置达标，无法验证实际画质和运行表现。`
+      + `然后在 question 中只用一个问句接回上次的未决问题：${lastQuestion ?? resumeGap.summary}。本轮不扣额度，不要引入其他条件。`;
+  }
+  return { expected, reason, ids, missingProducts, hint, shopping, needs, unread, allowed, stats, resumeGap };
 }
 
 type Plan = ReturnType<typeof plan>;
@@ -168,7 +181,7 @@ export async function runMode2ActionLoop(rt: TurnRuntime, parsed: ParsedTurnOutp
     const p = plan(rt, parsed, refresh);
     refresh = false;
     if (duplicateCount > rt.config.MAX_DUPLICATE_QUERY_INTERCEPTS) p.allowed = p.allowed.filter(name => !name.startsWith('query_'));
-    const raw = await rt.call('decide', decisionContext(rt, p, parsed, feedback), p.allowed);
+    const raw = await rt.call('decide', decisionContext(rt, p, parsed, feedback), p.allowed, Boolean(p.resumeGap));
     rt.assertActive();
     const result = callsSchema.safeParse(raw);
     const names = result.success ? result.data.map(c => known(c.name) ? c.name : 'unknown_action') : [];
@@ -200,13 +213,17 @@ export async function runMode2ActionLoop(rt: TurnRuntime, parsed: ParsedTurnOutp
           case 'submit_reply':
             return submit(rt, p, parsed, SubmitReplyArgsSchema.parse(call.arguments));
           case 'ask_clarification': {
-            const args = AskClarificationArgsSchema.parse(call.arguments);
-            if (p.expected !== 'clarification' || !rt.session.pending_confirmations.some(g => g.type === args.target_gap)) {
+            const args = (p.resumeGap ? CapabilityClarificationArgsSchema : AskClarificationArgsSchema).parse(call.arguments);
+            if (p.expected !== 'clarification' || !rt.session.pending_confirmations.some(g => g.blocking_r01 && g.type === args.target_gap) ||
+                (p.resumeGap && p.resumeGap.type !== args.target_gap)) {
               throw new RejectedAction('请仅对尚未确认的关键缺口提问。');
             }
             const draft = makeResponse(rt, 'clarification');
-            draft.assistant_text = args.question;
-            return publish(rt, draft, []);
+            draft.assistant_text = 'answer_text' in args && typeof args.answer_text === 'string'
+              ? args.answer_text.trim() + '\n' + args.question.trim() : args.question;
+            const response = publish(rt, draft, [], undefined, undefined, { consumeClarification: !p.resumeGap });
+            rt.session.awaiting_clarification = args.target_gap;
+            return response;
           }
           case 'query_products':
             prepared.push(prepareQuery(rt, { name: call.name, args: QueryProductsArgsSchema.parse(call.arguments) }, p.unread, seen, p.ids, p.shopping));

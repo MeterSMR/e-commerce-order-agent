@@ -65,11 +65,12 @@ const outcomes = {
 } as const;
 
 function remember(session: SessionState, req: AgentTurnRequest, res: ChatTurnResponse) {
+  if (res.response_kind !== 'clarification') session.awaiting_clarification = null;
   const common = { request_id: req.request_id, requirement_revision: res.requirement_revision, created_at: new Date().toISOString() };
   if (req.action === 'message') session.history.push({ role: 'user', text: req.text, ...common });
   const note = res.assistant_text ?? res.unable_to_recommend?.explanation ?? res.recommendation_batch?.batch_header_summary
     ?? res.execution_error?.message ?? (res.comparison_table ? '已比较当前选中的机型。' : null);
-  if (note) session.history.push({ role: 'assistant', text: note, ...common });
+  if (note) session.history.push({ role: 'assistant', text: note, outcome: res.response_kind === 'clarification' ? 'R03' : undefined, ...common });
   session.history = session.history.slice(-12);
 }
 
@@ -102,6 +103,9 @@ export async function handleAgentTurn(req: AgentTurnRequest, deps: HarnessDeps):
   const session: SessionState = structuredClone({ ...owner, in_flight: null });
   const trace = new TurnTrace(deps.trace, session, req.action, req.request_id, config, req.action === 'message' ? req.text : undefined);
   const retry = req.action === 'retry' ? session.retry_context : null;
+  if (retry) session.awaiting_clarification = retry.awaiting_clarification_before_failure ?? null;
+  const priorClarification = session.awaiting_clarification;
+  let usedBeforeAction = session.clarification_used;
   let parsed = retry?.frozen_parsed_turn;
   let direct = retry?.direct_write_payload;
   let textToParse = req.action === 'message' ? req.text : retry?.unparsed_text;
@@ -143,7 +147,7 @@ export async function handleAgentTurn(req: AgentTurnRequest, deps: HarnessDeps):
   const rt: TurnRuntime = {
     session, req, signal, config, assertActive, correct, changedFields: retry?.changed_fields ?? [],
     event: (type, details) => trace.event(type, details),
-    call: (mode, context, tools) => call({mode, context, tools}),
+    call: (mode, context, tools, answerCapabilities) => call({mode, context, tools, answerCapabilities}),
     queryProducts: deps.queryProducts, queryGameRules: deps.queryGameRules,
   };
   const writeBatch = () => {
@@ -199,6 +203,7 @@ export async function handleAgentTurn(req: AgentTurnRequest, deps: HarnessDeps):
       if (reduction.shortcut === 'load_more') return writeBatch();
     }
     if (!parsed) throw new Error('MODEL_ERROR');
+    usedBeforeAction = session.clarification_used;
     return runMode2ActionLoop(rt, parsed);
   };
 
@@ -228,6 +233,7 @@ export async function handleAgentTurn(req: AgentTurnRequest, deps: HarnessDeps):
       : message === 'DATA_ERROR' ? 'DATA_ERROR' : message === 'GATE_EXHAUSTED' ? 'GATE_EXHAUSTED' : 'MODEL_ERROR';
     // A failed publication never advances a batch. A reduced requirement change
     // invalidates every previous display even when the subsequent model call fails.
+    session.clarification_used = usedBeforeAction;
     session.current_batch_sku_ids = changed ? [] : owner.current_batch_sku_ids;
     session.current_batch_cards = changed ? null : owner.current_batch_cards;
     session.shown_sku_ids = changed ? [] : owner.shown_sku_ids;
@@ -235,6 +241,7 @@ export async function handleAgentTurn(req: AgentTurnRequest, deps: HarnessDeps):
     const ctx: RetryContext = { failed_request_id: req.request_id, requirement_revision: session.requirements.requirement_revision,
       entry_mode: direct ? 'direct_write' : 'action_loop', retry_used: retry ? 1 : 0,
       condition_changed_in_failed_turn: changed, frozen_parsed_turn: parsed, direct_write_payload: direct,
+      awaiting_clarification_before_failure: priorClarification,
       unparsed_text: parsed ? undefined : textToParse, changed_fields: rt.changedFields };
     session.retry_context = ctx;
     const response = makeResponse(rt, 'execution_error');

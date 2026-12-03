@@ -36,12 +36,13 @@ export function isBundledMultiQuestion(question: string): boolean {
 
 export interface GateInput {
   response: ChatTurnResponse;
-  session: Pick<SessionState, 'pending_confirmations' | 'evaluations' | 'requirements' | 'ranked_qualified_sku_ids' | 'shown_sku_ids' | 'current_batch_sku_ids' | 'clarification_used'>;
+  session: Pick<SessionState, 'pending_confirmations' | 'evaluations' | 'requirements' | 'ranked_qualified_sku_ids' | 'shown_sku_ids' | 'current_batch_sku_ids' | 'clarification_used' | 'awaiting_clarification'>;
   expectedSkuIds: string[];
   products: ProductItem[];
   allowUrls?: boolean;
   allowedSourceUrls?: string[];
   copySkuIds?: string[];
+  consumeClarification?: boolean;
 }
 
 function sameMembers(actual: string[], expected: string[]) {
@@ -88,7 +89,15 @@ export function runPublishGate(input: GateInput): PublishGateResult {
     || !sameMembers(table.sku_ids, expected) || res.requirement_revision !== session.requirements.requirement_revision)) {
     fail('C1', 'INVALID_COMPARE', '对比限当前有效批次的指定机型');
   }
-  if (kind === 'clarification' && session.clarification_used >= 3) fail('C1', 'CLARIFICATION_LIMIT', '澄清次数已用尽');
+  if (input.consumeClarification === false) {
+    const stillWaiting = session.pending_confirmations.some(gap => gap.blocking_r01 && gap.type === session.awaiting_clarification);
+    if (kind !== 'clarification' || res.ui_badge !== 'waiting_user' || !stillWaiting
+      || session.clarification_used < 1 || session.clarification_used > 3) {
+      fail('C1', 'INVALID_CLARIFICATION_CONTINUATION', '只有仍在等待已发出的同一阻断缺口时，才可延续等待');
+    }
+  } else if (kind === 'clarification' && session.clarification_used >= 3) {
+    fail('C1', 'CLARIFICATION_LIMIT', '澄清次数已用尽');
+  }
   if ((recommending || comparing) && !sameMembers(input.copySkuIds ?? [], expected)) {
     fail('C2', 'COPY_SKU_MISMATCH', '文案须按指定机型各提供一份');
   }

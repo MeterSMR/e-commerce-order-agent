@@ -12,7 +12,7 @@ export interface TurnRuntime {
   session: SessionState;
   req: AgentTurnRequest;
   config: { MAX_ACTION_STEPS: number; MAX_DUPLICATE_QUERY_INTERCEPTS: number };
-  call(mode: 'decide' | 'batch' | 'compare', context: Record<string, unknown>, allowed?: ActionName[]): Promise<unknown>;
+  call(mode: 'decide' | 'batch' | 'compare', context: Record<string, unknown>, allowed?: ActionName[], answerCapabilities?: boolean): Promise<unknown>;
   signal: AbortSignal;
   correct(reason: string): void;
   assertActive(): void;

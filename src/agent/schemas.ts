@@ -109,6 +109,12 @@ export const QueryGameRulesArgsSchema = z.object({
 export const AskClarificationArgsSchema = z.object({
   question: z.string().min(1), target_gap: GapSchema,
 }).strict();
+export const CapabilityClarificationArgsSchema = AskClarificationArgsSchema.extend({
+  question: z.string().min(1).regex(/\S/).describe('衔接当前未决缺口的一个问句。'),
+  answer_text: z.string().min(1).regex(/\S/).describe(
+    '先用简短陈述直接回答用户的反问。问支持哪些游戏时列出支持的游戏；问核验规则时解释所问规则及其边界。配置核验不保证实际画质或帧率。衔接原缺口的问句只写在 question。',
+  ),
+});
 export const ActionSchemas = {
   query_products: QueryProductsArgsSchema,
   query_game_rules: QueryGameRulesArgsSchema,

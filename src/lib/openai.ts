@@ -3,7 +3,9 @@ import { isIP } from 'node:net';
 import OpenAI from 'openai';
 import { Agent, EnvHttpProxyAgent } from 'undici';
 import { zodFunction, zodResponseFormat } from 'openai/helpers/zod';
-import { ActionSchemas, BatchCopySchema, ComparisonCopySchema, ParsedTurnSchema, type ActionName } from '@/agent/schemas';
+import {
+  ActionSchemas, BatchCopySchema, CapabilityClarificationArgsSchema, ComparisonCopySchema, ParsedTurnSchema, type ActionName,
+} from '@/agent/schemas';
 import { MODE_DIRECTIVE, SYSTEM_PROMPT } from '@/agent/prompts';
 import { getEnv } from './env';
 
@@ -11,6 +13,7 @@ export interface LlmRequest {
   mode: 'parse' | 'decide' | 'batch' | 'compare';
   context: unknown;
   tools?: ActionName[];
+  answerCapabilities?: boolean;
 }
 
 export interface LlmResult {
@@ -51,8 +54,15 @@ function strictWireSchema(schema: Record<string, unknown>): Record<string, unkno
   return normalize(schema) as Record<string, unknown>;
 }
 
-function actionTool(name: ActionName) {
-  const tool = zodFunction({name, description: descriptions[name], parameters: ActionSchemas[name]});
+function actionTool(name: ActionName, answerCapabilities: boolean) {
+  const resumeClarification = name === 'ask_clarification' && answerCapabilities;
+  const tool = zodFunction({
+    name,
+    description: resumeClarification
+      ? '先在 answer_text 简答用户反问的服务范围或核验规则，再用 question 单问衔接仍待确认的原缺口。'
+      : descriptions[name],
+    parameters: resumeClarification ? CapabilityClarificationArgsSchema : ActionSchemas[name],
+  });
   return {...tool, function: {...tool.function, parameters: strictWireSchema(tool.function.parameters!)}};
 }
 
@@ -106,7 +116,7 @@ async function requestModel(request: LlmRequest, signal: AbortSignal): Promise<L
     model: env.OPENAI_MODEL, store: false,
     ...(isSol ? {} : {temperature: mode === 'parse' ? 0 : 0.2}),
   };
-  const tools = (request.tools ?? []).map(actionTool);
+  const tools = (request.tools ?? []).map(name => actionTool(name, request.answerCapabilities === true));
   let format;
   if (mode !== 'decide') {
     const {name, schema} = formats[mode];

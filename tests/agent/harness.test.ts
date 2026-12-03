@@ -7,6 +7,12 @@ import {
   step, submit, third, tool, unable,
 } from './driver';
 
+const scopeExplanation = '支持英雄联盟、无畏契约、原神和黑神话：悟空，按已收录的游戏配置逐项核对硬件。配置达标不代表实际画质与帧率。';
+const missingGameQuestion = '你想玩其中哪款游戏？';
+const resumeQuestion = (targetGap = 'missing_game', question = missingGameQuestion) => [
+  tool('ask_clarification', { answer_text: scopeExplanation, question, target_gap: targetGap }),
+];
+
 describe('入口分流、受控查询与确认', () => {
   it('H01 / E02 切批和勾选对比跳过解析和工具，末批耗尽不再调用模型', async () => {
     const d = new Driver();
@@ -73,21 +79,155 @@ describe('入口分流、受控查询与确认', () => {
     expect(d.traceEnd()).toMatchObject({tool_call_count: 2, llm_call_count: 3, result_code: 'R01'});
   });
 
-  it('H04 / E09 只发布三个单问，到限后撤销澄清工具，主动补齐可恢复', async () => {
+  it('H04 / E09 含糊和纯跑题都扣次，第三问可免费续等，到限停问后仍能主动补齐', async () => {
     const d = new Driver();
-    for (const text of ['买游戏本', '随便', '你定']) {
-      const r = await d.message(text, parse(parseTurn([text === '买游戏本' ? 'shopping_requirement' : 'answer_clarification'])), decide(ask()));
-      expect(r.response_kind).toBe('clarification');
+    for (const [text, intent, count] of [
+      ['买游戏本', 'shopping_requirement', 1],
+      ['随便', 'answer_clarification', 2],
+      ['给我写个旅游攻略', 'off_topic', 3],
+    ] as const) {
+      const r = await d.message(text, parse(parseTurn([intent])), decide(ask()));
+      expect(r).toMatchObject({response_kind: 'clarification', ui_badge: 'waiting_user'});
       expect(r.assistant_text?.match(/[？?]/g)).toHaveLength(1);
+      expect(d.traceEnd()).toMatchObject({result_code:'R03', stop_reason:'waiting_user', clarification_used_after:count});
     }
+    const scope = await d.message('先说一下怎么判断能不能玩？', parse(parseTurn(['ask_capabilities'])), decide(resumeQuestion()));
+    expect(scope).toMatchObject({response_kind:'clarification', ui_badge:'waiting_user'});
+    expect(d.traceEnd()).toMatchObject({result_code:'R03', stop_reason:'waiting_user', clarification_used_after:3, tool_call_count:0});
     const atLimit = await d.message('都行', parse(parseTurn(['answer_clarification'])),
       decide(ask()), decide(unable('clarification_exhausted')));
     expect(atLimit.unable_to_recommend?.reason_category).toBe('clarification_exhausted');
     expect(d.calls.filter(c => c.mode === 'decide').at(-1)?.tools).not.toContain('ask_clarification');
+    expect(d.traceEnd()).toMatchObject({result_code:'R02', clarification_used_after:3});
+    const afterStop = await d.message('你们支持哪几款游戏？', parse(parseTurn(['ask_capabilities'])), decide(answer(scopeExplanation)));
+    expect(afterStop.response_kind).toBe('qa_answer');
+    expect(d.traceEnd()).toMatchObject({result_code:'QA', stop_reason:'completed', clarification_used_after:3, tool_call_count:0});
     const req = shopping({ games: [{ ...league, mapped_game_id: 'GAME-02', raw_game_name: '无畏契约' }], budget_value_1: 8000 });
     const recovered = await d.message('预算8000，玩无畏契约', parse(req), decide(queries(1, 'GAME-02')), recommendNext());
     expect(recovered.response_kind).toBe('recommendation');
     expect(d.state.clarification_used).toBe(3);
+  });
+
+  it('C035 等待中反问范围及规则，通过门禁后继续等用户选游戏，再次反问不扣次', async () => {
+    const d = new Driver();
+    const initial = await d.message('预算 9000 买游戏本', parse(parseTurn(['shopping_requirement'], {
+      budget_action:'set', budget_kind:'target', budget_value_1:9000,
+    })), decide(ask()));
+    expect(initial.response_kind).toBe('clarification');
+    const original = structuredClone(d.state.requirements);
+    const pending = structuredClone(d.state.pending_confirmations);
+    expect(pending).toEqual([expect.objectContaining({type:'missing_game', blocking_r01:true})]);
+    const capability = parse(parseTurn(['ask_capabilities']));
+    const continued = await d.message('你们支持哪几款游戏？怎么判断能不能玩？', capability,
+      decide(ask('missing_game', missingGameQuestion)),
+      decide(resumeQuestion('missing_game', '你要玩哪款？预算多少？')), decide(resumeQuestion()));
+    expect(continued).toMatchObject({response_kind:'clarification', ui_badge:'waiting_user',
+      recommendation_batch:null, comparison_table:null, unable_to_recommend:null, execution_error:null});
+    expect(continued.assistant_text).toBe(scopeExplanation + '\n' + missingGameQuestion);
+    expect(continued.requirement_revision).toBe(initial.requirement_revision);
+    expect(d.state.requirements).toEqual(original);
+    expect(d.state.pending_confirmations).toEqual(pending);
+    expect(d.traceEnd()).toMatchObject({result_code:'R03', stop_reason:'waiting_user', clarification_used_after:1,
+      tool_call_count:0, is_substantive_change:false, shown_sku_ids:[],
+      action_interceptions:[
+        expect.objectContaining({action:'ask_clarification', reason:'invalid_arguments'}),
+        expect.objectContaining({action:'ask_clarification', reason:'publish_gate'}),
+      ],
+      publish_gate_interceptions:expect.arrayContaining([expect.objectContaining({stage:'C4'})])});
+    const repeat = await d.message('再说说支持范围', capability, decide(resumeQuestion()));
+    expect(repeat.response_kind).toBe('clarification');
+    expect(d.traceEnd()).toMatchObject({result_code:'R03', clarification_used_after:1, tool_call_count:0});
+
+    const mixed = parseTurn(['answer_clarification','ask_capabilities'], {games_action:'merge', games:[league]});
+    const done = await d.message('我玩英雄联盟，也说下支持哪些游戏', parse(mixed), decide(queries(2)), recommendNext());
+    expect(done.response_kind).toBe('recommendation');
+    expect(done.recommendation_batch?.cards.length).toBeGreaterThan(0);
+    expect(done.assistant_text).toContain('黑神话');
+    expect(d.state.clarification_used).toBe(1);
+    expect(d.state.pending_confirmations).toEqual([]);
+  });
+
+  it('C035 纯能力咨询在空会话及推荐后正常作答，保留已有对比表和商品批次', async () => {
+    const d = new Driver();
+    const capability = parse(parseTurn(['ask_capabilities']));
+    const empty = await d.message('你支持哪些游戏？', capability, decide(answer(scopeExplanation)));
+    expect(empty.response_kind).toBe('qa_answer');
+    expect(d.traceEnd()).toMatchObject({result_code:'QA', clarification_used_after:0, tool_call_count:0});
+    await d.start();
+    const pair = first.slice(0,2);
+    const compared = await d.turn({action:'compare', sku_ids:pair}, step('compare', {items:comparisons(pair)}));
+    const current = structuredClone(d.state.requirements);
+    const response = await d.message('怎么判断游戏能否运行？', capability, decide(answer(scopeExplanation)));
+    expect(response).toMatchObject({response_kind:'qa_answer', preserve_current_batch:true});
+    expect(response.clear_comparison).not.toBe(true);
+    expect(d.state.last_comparison_table).toEqual(compared.comparison_table);
+    expect(d.state.current_batch_sku_ids).toEqual(first);
+    expect(d.state.shown_sku_ids).toEqual(first);
+    expect(d.state.requirements).toEqual(current);
+    expect(d.traceEnd()).toMatchObject({result_code:'QA', clarification_used_after:0, tool_call_count:0});
+  });
+
+  it('C035 明确拒绝提供游戏并反问服务范围时仍可提前停问', async () => {
+    const d = new Driver();
+    await d.message('我想买台游戏本', parse(parseTurn(['shopping_requirement'])), decide(ask()));
+    const refused = parseTurn(['ask_capabilities','answer_clarification'], {}, {user_refused_clarification:true});
+    const stop = await d.message('不想说玩什么，先说你能做什么', parse(refused), decide(unable('insufficient_requirements')));
+    expect(stop.unable_to_recommend?.reason_category).toBe('insufficient_requirements');
+    expect(d.traceEnd()).toMatchObject({result_code:'R02', clarification_used_after:1, tool_call_count:0});
+    const later = await d.message('都支持哪些游戏？', parse(parseTurn(['ask_capabilities'])), decide(answer(scopeExplanation)));
+    expect(later.response_kind).toBe('qa_answer');
+    expect(d.traceEnd()).toMatchObject({result_code:'QA', clarification_used_after:1, tool_call_count:0});
+  });
+
+  it('C035 续等答复失败后保留原缺口，重试只在门禁通过时发布', async () => {
+    const d = new Driver();
+    const firstQuestion = await d.message('想买游戏本', parse(parseTurn(['shopping_requirement'])), decide(ask()));
+    const pending = structuredClone(d.state.pending_confirmations);
+    const err = await d.message('你们怎么判断游戏能不能玩？',
+      parse(parseTurn(['ask_capabilities'])), fail('decide',401));
+    expect(err.execution_error?.can_retry).toBe(true);
+    expect(d.traceEnd()).toMatchObject({result_code:'R04', clarification_used_after:1});
+    const result = await d.turn({action:'retry', failed_request_id:err.request_id}, dynamic('decide', req => {
+      expect(req.context).toMatchObject({target_hint:expect.stringContaining(firstQuestion.assistant_text!)});
+      return resumeQuestion();
+    }));
+    expect(result).toMatchObject({response_kind:'clarification', ui_badge:'waiting_user', requirement_revision:firstQuestion.requirement_revision});
+    expect(d.state.pending_confirmations).toEqual(pending);
+    expect(d.traceEnd()).toMatchObject({result_code:'R03', stop_reason:'waiting_user', clarification_used_after:1, tool_call_count:0});
+  });
+
+  it('C035 有多个待确认项时，免费续等只能接回已问的那个缺口', async () => {
+    const d = new Driver();
+    const initial = parseTurn(['shopping_requirement'], {experience_target_raw:'要求最高画质'});
+    await d.message('想买游戏本，要求最高画质', parse(initial), decide(ask()));
+    expect(d.state.pending_confirmations.map(g => g.type)).toEqual(expect.arrayContaining(['missing_game','experience_scope']));
+    const continued = await d.message('你能帮我判断什么？', parse(parseTurn(['ask_capabilities'])),
+      decide(resumeQuestion('experience_scope','你是否接受只核验配置档位？')), decide(resumeQuestion()));
+    expect(continued.assistant_text).toBe(scopeExplanation + '\n' + missingGameQuestion);
+    expect(d.traceEnd()).toMatchObject({result_code:'R03', clarification_used_after:1, tool_call_count:0,
+      action_interceptions:[expect.objectContaining({action:'ask_clarification'})]});
+  });
+
+  it('C035 两款游戏的必要性都未确定时，给模型上一次真正发布的单款原问句', async () => {
+    const d = new Driver();
+    const gameQuestion = '黑神话：悟空这一款也必须达到最低配置吗？';
+    const req = shopping({games:[
+      league,
+      {...league, mapped_game_id:'GAME-03', raw_game_name:'原神', necessity:'ambiguous'},
+      {...league, mapped_game_id:'GAME-04', raw_game_name:'黑神话：悟空', necessity:'ambiguous'},
+    ]});
+    await d.message('必玩英雄联盟，也可能玩原神、黑神话', parse(req),
+      decide(ask('game_necessity_ambiguity', gameQuestion)));
+    const gaps = d.state.pending_confirmations.filter(g => g.type === 'game_necessity_ambiguity');
+    expect(gaps.map(g => g.metadata?.game_name)).toEqual(['原神','黑神话：悟空']);
+    const result = await d.message('你们判断这些游戏看什么？', parse(parseTurn(['ask_capabilities'])),
+      dynamic('decide', call => {
+        expect(call.context).toMatchObject({target_hint:expect.stringContaining(gameQuestion)});
+        return resumeQuestion('game_necessity_ambiguity', gameQuestion);
+      }));
+    expect(result.assistant_text).toBe(scopeExplanation + '\n' + gameQuestion);
+    expect(d.state.pending_confirmations).toEqual(gaps);
+    expect(d.traceEnd()).toMatchObject({result_code:'R03', clarification_used_after:1, tool_call_count:0});
   });
 
   it('H05 / B01 私改需求、未查先推、查询与提交混用均被拦截', async () => {

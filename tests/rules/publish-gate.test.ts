@@ -20,7 +20,7 @@ function proposal(): GateInput {
   };
   return { response, expectedSkuIds: ids, copySkuIds: ids, products,
     session: { evaluations: q.evaluations, pending_confirmations: [], requirements: req, current_batch_sku_ids: [], shown_sku_ids: [],
-      clarification_used: 0, ranked_qualified_sku_ids: ids } };
+      clarification_used: 0, awaiting_clarification: null, ranked_qualified_sku_ids: ids } };
 }
 
 function rejected(input: GateInput, stage: string, code: string) {
@@ -151,6 +151,51 @@ it('C1 clarification cap also applies to a question disguised as a QA answer', (
   input.response.recommendation_batch = null;
   input.response.assistant_text = '能否告诉我你的预算？';
   rejected(input, 'C1', 'CLARIFICATION_LIMIT');
+});
+
+function waitingOnGame(used: number): GateInput {
+  const input = proposal();
+  input.response.response_kind = 'clarification';
+  input.response.ui_badge = 'waiting_user';
+  input.response.recommendation_batch = null;
+  input.response.assistant_text = '我们按已收录配置核验。你主要想玩哪款游戏？';
+  input.session.clarification_used = used;
+  input.session.awaiting_clarification = 'missing_game';
+  input.session.pending_confirmations = [{ id: 'game', type: 'missing_game', summary: '尚未指定游戏', blocking_r01: true }];
+  return input;
+}
+
+it.each([1, 2, 3])('C1 allows continuation of the same outstanding question after %i charged questions', used => {
+  const input = waitingOnGame(used);
+  expect(runPublishGate({ ...input, consumeClarification: false }).passed).toBe(true);
+  if (used === 3) {
+    rejected(input, 'C1', 'CLARIFICATION_LIMIT');
+    rejected({ ...input, consumeClarification: true }, 'C1', 'CLARIFICATION_LIMIT');
+  }
+});
+
+it.each([1, 3])('C1 rejects free continuation after the wait ended or the blocking gap changed at count %i', used => {
+  const input = { ...waitingOnGame(used), consumeClarification: false };
+  input.session.awaiting_clarification = null; // A successful R02 closes the outstanding question.
+  rejected(input, 'C1', 'INVALID_CLARIFICATION_CONTINUATION');
+  input.session.awaiting_clarification = 'over_target_budget';
+  rejected(input, 'C1', 'INVALID_CLARIFICATION_CONTINUATION');
+  input.session.awaiting_clarification = 'missing_game';
+  input.session.pending_confirmations[0]!.blocking_r01 = false;
+  rejected(input, 'C1', 'INVALID_CLARIFICATION_CONTINUATION');
+});
+
+it('a free continuation needs a previously charged question and remains subject to C4', () => {
+  const input = { ...waitingOnGame(0), consumeClarification: false };
+  rejected(input, 'C1', 'INVALID_CLARIFICATION_CONTINUATION');
+  input.session.clarification_used = 3;
+  input.response.ui_badge = 'idle';
+  rejected(input, 'C1', 'INVALID_CLARIFICATION_CONTINUATION');
+  input.response.ui_badge = 'waiting_user';
+  input.response.assistant_text = '主要玩什么？另外预算多少？';
+  rejected(input, 'C4', 'BUNDLED_QUESTION');
+  input.response.assistant_text = 'PASS。主要玩什么？';
+  rejected(input, 'C4', 'INTERNAL_CODE');
 });
 
 it('C1/C3/C4 verifies comparison membership, fixed footer and column count', () => {

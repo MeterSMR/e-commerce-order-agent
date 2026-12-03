@@ -357,6 +357,7 @@ export interface RetryContext {
   condition_changed_in_failed_turn: boolean;
   /** entry_mode === 'action_loop' 时保存的模式 1 冻结解析结果 */
   frozen_parsed_turn?: ParsedTurnOutput;
+  awaiting_clarification_before_failure?: PendingConfirmationType | null;
   /** Parse itself failed, so no semantic snapshot exists yet. Memory only. */
   unparsed_text?: string;
   changed_fields?: string[];
@@ -392,6 +393,7 @@ export interface SessionState {
 
   // --- 4. 信息缺口与待确认事项 ---
   pending_confirmations: PendingConfirmation[];
+  awaiting_clarification: PendingConfirmationType | null; // 已发布且仍在等待回答的缺口
 
   // --- 5. 任务进度与并发控制 ---
   clarification_used: number;         // 0..3，改条件不重置，仅“重新开始”或新任务清零

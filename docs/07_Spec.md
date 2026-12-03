@@ -575,6 +575,7 @@ export interface RetryContext {
   condition_changed_in_failed_turn: boolean;
   /** entry_mode === 'action_loop' 时保存的模式 1 冻结解析结果 */
   frozen_parsed_turn?: ParsedTurnOutput;
+  awaiting_clarification_before_failure?: PendingConfirmationType | null; // 手动重试恢复失败回合开始时的等待状态
   /** entry_mode === 'direct_write' 时保存的目标操作与 SKU */
   direct_write_payload?: {
     kind: 'load_more' | 'compare';
@@ -605,6 +606,7 @@ export interface SessionState {
 
   // --- 4. 信息缺口与待确认事项 ---
   pending_confirmations: PendingConfirmation[];
+  awaiting_clarification: PendingConfirmationType | null; // 当前已发出、仍待回答的问题缺口；停问后为 null
 
   // --- 5. 任务进度与并发控制 ---
   clarification_used: number;         // 0..3，改条件不重置，仅“重新开始”或新任务清零
@@ -1248,7 +1250,7 @@ export const ParsedTurnSchema = z.object({
     'cancel_comparison',      // “不用比了”，只关比较留任务
     'end_task',               // “不买了先结束”
     'reset_task',             // “重新开始”
-    'ask_capabilities',       // 询问支持哪些游戏或能力范围
+    'ask_capabilities',       // 询问支持范围或通用核验规则
     'off_topic',              // 与笔记本选购无关
   ])).min(1),
 
@@ -1350,10 +1352,14 @@ export type ParsedTurnOutput = z.infer<typeof ParsedTurnSchema>;
 | --- | --- | --- | --- |
 | `query_products` | 未读全量目录或需按 SKU 核验 | `{ requirement_revision, mode: "catalog_all" \| "by_sku_ids", sku_ids: string[] \| null, include_sources: boolean }` | 适配器把 `null` 转为 `undefined` 调 `src/tools/query-products.ts`；成功后立即触发 `src/rules/qualification.ts` |
 | `query_game_rules` | 存在未读取的必玩/附加/追问游戏 | `{ requirement_revision, queries: [{ game_id, tier_id: string \| null }] }` | 查 `data/runtime/game-rules.json`；不自动降档；成功后立即重算规则并更新待确认项 |
-| `ask_clarification` | **仅当 `clarification_used < 3` 时注册** | `{ question: string, target_gap: PendingConfirmationType }` | 校验只有 1 个问题（禁多问号捆绑）、过 C4 术语检查；成功发布 `R03` 时 `clarification_used += 1` |
+| `ask_clarification` | 新发澄清须 `clarification_used < 3`；仍在等待时，单纯反问范围或规则可衔接原缺口 | 常规参数为 `{ question, target_gap }`；衔接原缺口时还须提交非空 `answer_text` 简答反问 | 校验单问并过 C4。新发澄清成功才加 1；衔接时先展示简答，再展示原缺口的问题，计数不变 |
 | `submit_reply` | 始终注册 | 见下方 `SubmitReplyArgsSchema` | 必须通过 C1–C4 发布前检查；通过后由程序直填事实并结束循环，未通过写回原因重选 |
 
-> **3 轮澄清精确计数口径（防差一错误）**：仅当系统成功发出 1 个 `R03` 澄清问题时 `clarification_used` 加 1（`0 → 1 → 2 → 3`）。第 3 轮问题发出后 `clarification_used === 3`：用户第 3 轮答复若补齐了关键信息，系统照常继续查询校验并可输出 `R01`；若仍缺必要信息或答复含糊/无关，因 `clarification_used === 3` 移除了 `ask_clarification` 工具，系统停止追问并输出 `R02`（`clarification_exhausted`）。到限后用户后续主动补充条件时可正常推进，且**不重置 `clarification_used`**。
+**3 轮澄清计数与分流**（同一任务共用额度）：
+
+- 只有新发澄清成功时，计数才加 1（`0 → 1 → 2 → 3`）。含糊或无关答复仍走常规澄清流程，有余额时可再发一问。
+- 正在等用户补充时，若用户仅反问服务范围或判断规则，简答后衔接原缺口，保持 `R03 / waiting_user` 和原计数。第 3 问已经发出、仍在等答复时也适用。若同条消息补充或修改条件，先按新条件处理，再回应咨询。
+- 第 3 问后的答复若补齐必要信息，继续查询校验；若缺口仍在且答复含糊或无关，输出 `R02 / clarification_exhausted`。已经停问后，单纯反问只作咨询解答，不再恢复等待。用户后续主动补齐信息仍可继续选购，计数保持为 3。
 
 ```typescript
 export const SubmitReplyArgsSchema = z.object({
@@ -1389,7 +1395,7 @@ export const SubmitReplyArgsSchema = z.object({
 
 **行动合法性拦截器（每步执行前必跑）**：
 1. **同轮互斥拦截**：若一次 `tool_calls` 同时包含查询工具（`query_products`/`query_game_rules`）与终结动作（`ask_clarification`/`submit_reply`），全部拦截，写回反馈“禁止同轮边查数边提交回复，请先查数”，计入修正次数。
-2. **满 3 轮硬拦截**：`clarification_used >= 3` 时已从 `tools` 移除 `ask_clarification`；若模型仍尝试调用或变相在 `qa_answer` 中提问阻断，拦截并提示转 `unable_to_recommend`（`clarification_exhausted`）。
+2. **满 3 轮硬拦截**：`clarification_used >= 3` 时禁止新发澄清。唯一仍可暴露 `ask_clarification` 的情形是用户在等待中单纯反问范围或规则，此时 `target_gap` 必须等于当前等待缺口，且必须填写 `answer_text`。模型也不得通过 `qa_answer` 另起澄清。
 3. **重复查询拦截**：`catalog_all` 在同会话已加载时拦截；`query_game_rules` 中全部请求的 `(game_id, tier_id)` 均已在 `loaded_game_rule_keys` 或 `confirmed_missing_keys` 中时拦截，直接把已有摘要喂回模型。
 4. **越权/未查先推拦截**：尚未加载目录或尚未校验全部必玩游戏即提交 `recommendation`，直接拦截写回缺失步骤。
 
@@ -1455,7 +1461,7 @@ export function isBundledMultiQuestion(question: string): boolean {
 
 | 参数名 | 默认值 | 类型 | 触发后行为 |
 | --- | --- | --- | --- |
-| `CLARIFICATION_MAX_ROUNDS` | `3` | 产品硬常量 | 满 3 轮移除 `ask_clarification` 工具，拦截第 4 问并引导转 `R02` |
+| `CLARIFICATION_MAX_ROUNDS` | `3` | 产品硬常量 | 满 3 轮禁止第 4 次正式发问；等待中对范围或规则反问的简答仍可衔接原缺口。到限后收到含糊或无关答复则转 `R02` |
 | `BATCH_SIZE` | `3` | 产品硬常量 | 每批最多切 3 款，不足不凑数 |
 | `COMPARE_MIN` / `COMPARE_MAX` | `2` / `3` | 产品硬常量 | 勾选或自然语言对比硬限当前批 2–3 款 |
 | `MANUAL_RETRY_MAX` | `1` | 产品硬常量 | 单次失败请求最多点 1 次异常卡“重试”，用尽后 `can_retry = false` |
@@ -1513,7 +1519,7 @@ export function isBundledMultiQuestion(question: string): boolean {
 | --- | --- | --- | --- |
 | `idle`（含 `R01`） | 不显示状态标 | 展示推荐商品卡片 / 对比表 / 追问回答 | 无 |
 | `processing` | 蓝色脉冲标：`处理中…` | 底部展示轻量加载占位条，锁定发送与批操作 | 无 |
-| `waiting_user`（`R03`） | 琥珀色标：`等待补充/确认` | 渲染 `ClarificationCard`（仅 1 个问题），引导用户直接在输入框回复 | 无 |
+| `waiting_user`（`R03`） | 琥珀色标：`等待补充/确认` | 新发澄清只问 1 个问题；等待期间回复范围或规则反问时，显示简答并衔接原缺口，保留等待标 | 无 |
 | `unable_to_recommend`（`R02`） | 灰橙中性标：`当前无法推荐` | 渲染 `UnableToRecommendCard`：写明具体原因（无匹配 / 需求不足 / 冲突 / 证据不足 / 超范围）与下一步可选操作建议 | **严禁显示** |
 | `execution_error`（`R04`） | 红色警示标：`执行异常` | 渲染 `ExecutionErrorCard`：写明处理失败或超时（绝不称无匹配）；`can_retry === true` 时显示“重试”按钮，点满 1 次后隐藏并提示“可重新发送需求” | **最多 1 次** |
 
@@ -1774,7 +1780,7 @@ export interface TurnEndPayload {
 - `H01`：`reset` 0 次 LLM 调用；`load_more` 与 `compare` 跳过模式 1 与工具查数直接进模式 3；`load_more` 批完 0 次调用；`retry` 跳过模式 1 复用失败快照且限 1 次。
 - `H02`：自然语言“重新开始 / 查看更多 / 结束”快捷分流；同义改写（“一万以内”→“最高 10000 元”）不递增 `requirement_revision`、不清空当前批。
 - `H03`：信息充分直接并发调 `query_products + query_game_rules` 出推荐；缺必玩游戏精准提 1 问返回 `R03`。
-- `H04`：连续 3 轮 `R03` 后 `clarification_used === 3`，第 4 轮工具表已移除 `ask_clarification`，拦住提问转 `R02`；随后用户主动补齐信息仍可成功推进且 `clarification_used` 保持 `3`。
+- `H04`：第 1 问和第 3 问发出后，等待中反问范围或规则均保持 `R03` 和原计数；含糊或无关答复走常规计数，到限则转 `R02`。已停问后再问范围不恢复 `R03`；主动补齐条件可继续，计数保持 `3`。
 - `H05`：查不到货时，模式 2 无法篡改锁定的预算或档位。
 - `H06`：存在 `over_target_budget` / `experience_scope` / `unsupported_tier` 待确认项时，即使有 13 款 `PASS`，C1 仍禁止放行 `R01`。
 - `H07`：放宽硬条件重新纳入之前 `FAIL` 的 SKU；只改软偏好复用硬条件与资格结论、清空旧批与旧对比并重排。

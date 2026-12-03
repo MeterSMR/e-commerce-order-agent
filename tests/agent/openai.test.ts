@@ -3,6 +3,7 @@ import Ajv from 'ajv';
 import { parseTurn } from './driver';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SYSTEM_PROMPT } from '@/agent/prompts';
+import { CapabilityClarificationArgsSchema } from '@/agent/schemas';
 import type { LlmRequest } from '@/lib/openai';
 
 type JsonRecord = Record<string, unknown>;
@@ -88,6 +89,10 @@ describe.each(['chat_completions', 'responses'] as const)('%s wire contract', pr
           const query = (tier: unknown) => ({requirement_revision:1,queries:[{game_id:'GAME-01',tier_id:tier}]});
           expect(validate(query(null))).toBe(true);
           expect(validate(query(42))).toBe(false);
+        } else if (spec.name === 'ask_clarification') {
+          expect(spec.parameters.properties).not.toHaveProperty('answer_text');
+          expect(validate(args)).toBe(true);
+          expect(validate({...args,answer_text:'服务范围简答'})).toBe(false);
         } else if (spec.name === 'submit_reply') {
           const empty = {reply_kind:'recommendation',card_copies:null,comparison_copies:null,unable_detail:null,answer_text:null};
           expect(validate(empty)).toBe(true);
@@ -113,6 +118,35 @@ describe.each(['chat_completions', 'responses'] as const)('%s wire contract', pr
         expect(validate({...turn,confirmations:{...turn.confirmations,accept_over_target_budget:'yes'}})).toBe(false);
       }
     }
+  });
+
+  it('requires a separate scope answer when continuing a pending clarification', async () => {
+    vi.stubEnv('OPENAI_API_KEY', 'offline-test-only');
+    vi.stubEnv('OPENAI_BASE_URL', 'https://offline.invalid/v1');
+    vi.stubEnv('OPENAI_API_PROTOCOL', protocol);
+    const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(Response.json(
+      protocol === 'responses' ? {object:'response',output:[]} : {choices:[{message:{tool_calls:[]}}]},
+    ));
+    vi.stubGlobal('fetch', mockFetch);
+    const {openaiClient} = await import('@/lib/openai');
+    await openaiClient.call({
+      mode:'decide', context:{}, tools:['ask_clarification'], answerCapabilities:true,
+    }, new AbortController().signal);
+    const body = JSON.parse(String(mockFetch.mock.calls[0]![1]?.body));
+    const tool = body.tools[0].function ?? body.tools[0];
+    expect(tool.name).toBe('ask_clarification');
+    expect(tool.description).toContain('answer_text');
+    expect(tool.strict).toBe(true);
+    assertStrict(tool.parameters);
+    expect(tool.parameters.required).toContain('answer_text');
+    const validate = new Ajv().compile(tool.parameters);
+    const gap = {question:'你最想玩哪款游戏？', target_gap:'missing_game'};
+    expect(validate(gap)).toBe(false);
+    expect(validate({...gap,answer_text:''})).toBe(false);
+    expect(validate({...gap,answer_text:'按已收录配置核验。',question:' '})).toBe(false);
+    expect(validate({...gap,answer_text:'  '})).toBe(false);
+    expect(validate({...gap,answer_text:'可以按已收录的游戏配置核验。'})).toBe(true);
+    expect(CapabilityClarificationArgsSchema.safeParse({...gap,answer_text:'  '}).success).toBe(false);
   });
 });
 

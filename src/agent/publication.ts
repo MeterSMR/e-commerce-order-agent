@@ -36,12 +36,15 @@ export function compareDraft(rt: TurnRuntime, ids: string[], copies: z.infer<typ
 }
 
 // Validate the entire assembled envelope before changing any user-visible session state.
-export function publish(rt: TurnRuntime, response: ChatTurnResponse, expectedSkuIds: string[], copySkuIds?: string[], allowedSourceUrls?: string[]) {
+export function publish(
+  rt: TurnRuntime, response: ChatTurnResponse, expectedSkuIds: string[], copySkuIds?: string[],
+  allowedSourceUrls?: string[], { consumeClarification = true }: { consumeClarification?: boolean } = {},
+) {
   const { session } = rt;
   rt.assertActive();
   const gate = runPublishGate({
     response, session, expectedSkuIds, products: session.products, copySkuIds,
-    allowUrls: allowedSourceUrls !== undefined, allowedSourceUrls,
+    allowUrls: allowedSourceUrls !== undefined, allowedSourceUrls, consumeClarification,
   });
   rt.event('publish_gate', { passed: gate.passed, violations: gate.violations.map(({ stage, code }) => ({ stage, code })) });
   if (!gate.passed) throw new RejectedAction(gate.violations.map(v => v.stage + '/' + v.code + ' ' + v.message).join('；'), 'publish_gate');
@@ -53,7 +56,7 @@ export function publish(rt: TurnRuntime, response: ChatTurnResponse, expectedSku
     session.last_comparison_table = null;
   } else if (response.comparison_table) {
     session.last_comparison_table = response.comparison_table;
-  } else if (response.response_kind === 'clarification') {
+  } else if (response.response_kind === 'clarification' && consumeClarification) {
     session.clarification_used++;
   }
   return response;
