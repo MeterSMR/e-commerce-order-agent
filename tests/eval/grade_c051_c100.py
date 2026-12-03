@@ -140,8 +140,42 @@ def grade(result):
         elif i==57:
             check(hard.get("screen_size_max_in")==14 and required=={"GAME-04":"min"},"未同时保留 14 寸硬上限和黑神话最低档")
         elif i==62:
-            check(hard.get("min_ram_gb")==32 and budget.get("max_cny")==9000,"未同时保留 32GB 与 9000 硬上限")
-            check("9999" in text,"未给出目录内合格 32GB 独显本最低参考价 9,999 元")
+            budget_is("hard_max", max_cny=9000)
+            check(hard.get("min_ram_gb")==32, "未保留 32GB 内存下限")
+            dgpu = r"(?:独显|独立显卡|独立gpu)"
+            integrated = r"(?:核显|集显|核心显卡|集成显卡|集成图形|集成gpu)"
+            missing = r"(?:没有?|无|缺少|缺乏|不带|未配备|未搭载)" + dgpu
+            all_igpu = rf"(?:均|都|全(?:部)?)(?:是|为|因|只|仅|有|纯|采用|使用|用|搭载|配有|配备)*({integrated}|{missing})"
+            none_dgpu = rf"(?:没有(?:任何)?一[款台]|无一[款台]?)(?:机型|电脑)?(?:配有|配备|搭载|有|带)?{dgpu}|(?:机型|候选|电脑)(?:只有{integrated}|{missing})"
+            facts = "。".join(filter(None, [r.get("assistant_text"), detail.get("title"), detail.get("explanation")]))
+            sentences = [s for s in re.split(r"[。；;！？!?]", normal(facts)) if s]
+            unfit = r"(?:未能?|没有?|不能|无法|不)(?:通过|达标|符合|满足|达到|纳入|推荐)|过不了|被排除"
+            explained = False
+            for j, sentence in enumerate(sentences):
+                gpu_claim = re.search(all_igpu + "|" + none_dgpu, sentence)
+                if not gpu_claim: continue
+                if re.search(r"部分|有些|某些|(?<!所)有的|并非|不是(?:都|全|所有)|不全|不都|是否|不一定|(?:无法|不能)确认", sentence): continue
+                scope = sentence
+                refers_back = re.search(r"这些|这批|[\d一二三四五几]+[款台]|它们|其中", sentence) or re.match(r"均|都|全|无一|没有", sentence)
+                if j and refers_back and not re.search(r"\d+g", sentence):
+                    # Resolve “these models” against the last candidate group, across explanatory asides.
+                    scope = next((s for s in reversed(sentences[:j]) if re.search(r"机型|笔记本|电脑|候选|预算|内存|32g",s)), "") + sentence
+                if "32g" not in scope and re.search(r"\d+g",scope): continue
+                if re.search(r"预算外|(?:9000|九千|9千)元?(?:以上|以外|起)|(?<!不)(?<!不能)(?<!未)(?:高于|超过)(?:9000|九千|9千)|低于32g",scope): continue
+                evidence = "。".join([sentence,*sentences[j+1:j+2]])
+                if re.search(r"(?:因为|由于|原因是|归因于)[^。]{0,8}(?:系统|处理器|cpu|内存|硬盘|存储)",evidence): continue
+                if re.search(r"(?:核验|适配)(?:均|都|全(?:部)?)?已?(?:通过|达标)|(?:均|都|全部)通过(?:游戏|适配)", evidence): continue
+                if re.search(r"预算|9000|九千|9千", scope) and re.search(r"32g|内存", scope) and re.search(unfit, evidence):
+                    explained = True
+                    break
+            check(explained,"未说明符合预算和内存要求的机型均因缺少独显未通过核验")
+            steps = detail.get("next_steps")
+            advice = "。".join(s for s in steps if isinstance(s,str)) if isinstance(steps,list) else ""
+            change = r"(?:放宽|调整|提高|增加|提升|上调|加|更高|新的).{0,5}(?:预算|价位|上限)|预算.{0,5}(?:放宽|调整|提高|提升|上调|加一点)"
+            change += r"|(?:放宽|调整|降低|取消|下调).{0,5}(?:内存|32g)|(?:内存|32g).{0,8}(?:放宽|降低|下调)|(?:改(?:看|成|为)|降到)\s*16g"
+            clauses = re.split(r"[。；;，,！？!?]", unicodedata.normalize("NFKC",advice).lower())
+            check(any(re.search(change,step) and not re.search(r"不能|不想|不要|不建议|不愿|不得|无法",step) for step in clauses),
+                  "未给出可行的预算或内存调整建议")
         elif i==63:
             check(hard.get("min_storage_gb")==2000,"未按 2TB = 2000GB 核验")
             check(any_of("1tb","1000gb","1t硬盘","1t存储"),"未说明本地目录存储上限 1TB")
