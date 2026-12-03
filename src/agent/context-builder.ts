@@ -4,6 +4,7 @@ import type {
   ProductItem, SessionState, TurnResponseKind,
 } from '@/lib/types';
 import { loadProducts } from '@/lib/data-loader';
+import { formatDisplayName } from '@/lib/formatters';
 import { buildConditionSummaryVM } from '@/rules/view-model';
 import type { queryProducts } from '@/tools/query-products';
 import type { queryGameRules } from '@/tools/query-game-rules';
@@ -52,7 +53,7 @@ export function buildWriteContext(session: SessionState, ids: string[], includeS
     const cached = session.evaluations[id];
     const evaluation = cached?.evaluated_at_revision === session.requirements.requirement_revision ? cached : undefined;
     return {
-      sku_id: id, display_name: item.model_name, price: item.price, specs: item.specs,
+      sku_id: id, display_name: formatDisplayName(item), price: item.price, specs: item.specs,
       cpu_score: item.benchmarks.cpu_mark ?? '暂无法比较', gpu_score: item.benchmarks.g3d_mark ?? '暂无法比较',
       budget_band: evaluation?.hard_eval.budget_band, price_note: evaluation?.hard_eval.price_note,
       required_games: gameResults(evaluation?.required_game_evals ?? null),

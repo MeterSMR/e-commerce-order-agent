@@ -1,6 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
-import type { UnableToRecommendVM } from '@/lib/types';
+import type { SessionState, UnableToRecommendVM } from '@/lib/types';
+import { formatDisplayName } from '@/lib/formatters';
 import { resolveNaturalLanguageCompare } from '@/rules/compare-validator';
 import { sliceNextBatch } from '@/rules/ranking';
 import {
@@ -15,7 +16,35 @@ type ReplyKind = z.infer<typeof SubmitReplyArgsSchema>['reply_kind'] | 'clarific
 type Reason = UnableToRecommendVM['reason_category'];
 const capabilities = '本版本支持核验《英雄联盟》《无畏契约》《原神》和《黑神话：悟空》的已收录配置档位。';
 
-function classify(rt: TurnRuntime, parsed: ParsedTurnOutput): { kind: 'shopping' | 'comparison' | 'qa'; ids: string[]; hint: string } {
+type Intent = { kind: 'shopping' | 'comparison' | 'qa'; ids: string[]; hint: string; allowNamedCatalog?: boolean };
+const normalizeName = (text: string) => text.normalize('NFKC').replace(/\s+/gu, '').toLowerCase();
+
+function resolveNamedProduct(session: SessionState, rawName: string): Intent {
+  const name = normalizeName(rawName);
+  if (!name) return { kind: 'qa', ids: [], hint: '请用户明确要核验的机型名称。' };
+  const sku = /^zol-\d+$/.test(name) ? name.toUpperCase() : null;
+  const notFound: Intent = { kind: 'qa', ids: [], hint: '本地 28 款笔记本目录未收录用户点名的具体机型。用户自报的参数未经核实，不能作为目录事实。' };
+  const verified = '仅按命中的这一款具体配置及其核验结果作答。缺失的性能分说明暂无法比较，不借用同系列其他配置。';
+  if (!session.catalog_loaded) {
+    // A direct SKU lookup can be conclusive even when the catalog is only partially cached.
+    if (sku && session.products.some(p => p.sku_id === sku)) return { kind: 'qa', ids: [sku], hint: verified };
+    if (sku && session.confirmed_missing_keys.includes('sku:' + sku)) return notFound;
+    return { kind: 'qa', ids: sku ? [sku] : [], allowNamedCatalog: true,
+      hint: '先用 query_products 的 catalog_all 查询本地目录以定位机型。若还缺本次追问的游戏依据，同一步并行调用 query_game_rules。' };
+  }
+
+  const names = session.products.map(product => ({
+    product, keys: [product.sku_id, product.model_name, formatDisplayName(product)].map(normalizeName),
+  }));
+  const exact = names.filter(({ keys }) => keys.includes(name));
+  const matches = exact.length ? exact : names.filter(({ keys }) => keys.some(key => key.includes(name)));
+  if (!matches.length) return notFound;
+  if (matches.length === 1) return { kind: 'qa', ids: [matches[0]!.product.sku_id], hint: verified };
+  const options = matches.map(({ product }) => formatDisplayName(product));
+  return { kind: 'qa', ids: [], hint: '简称对应多款配置：' + options.join('；') + '。请用户明确具体配置，再核验；不可代选或混用参数。' };
+}
+
+function classify(rt: TurnRuntime, parsed: ParsedTurnOutput): Intent {
   const { session } = rt;
   const preserved = session.current_batch_sku_ids.length > 0 && !rt.changedFields.length;
   const shopping = !parsed.is_hypothetical_only && !(preserved && parsed.is_synonym_rephrase) &&
@@ -27,10 +56,7 @@ function classify(rt: TurnRuntime, parsed: ParsedTurnOutput): { kind: 'shopping'
       parsed.intents.includes('ask_data_source') || parsed.intents.includes('challenge_result')) {
     const ref = parsed.target_reference;
     if (!parsed.intents.includes('compare_current_batch') && ref.mentioned_model_names.length === 1 && !ref.batch_indices_1based.length) {
-      const name = ref.mentioned_model_names[0]!.trim().toLowerCase();
-      const matches = session.products.filter(p => p.sku_id.toLowerCase() === name || p.model_name.toLowerCase() === name);
-      if (matches.length === 1) return { kind: 'qa', ids: [matches[0]!.sku_id], hint: '只核验用户点名的具体配置。' };
-      if (/^zol-\d+$/.test(name)) return { kind: 'qa', ids: [name.toUpperCase()], hint: '在目录中核验该编号。没有记录时说明未收录。' };
+      return resolveNamedProduct(session, ref.mentioned_model_names[0]!);
     }
     const target = resolveNaturalLanguageCompare(ref, session.current_batch_sku_ids, productIndex(session));
     if (target.kind === 'valid_compare') {
@@ -49,7 +75,8 @@ function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
   const shopping = intent.kind === 'shopping';
   const { games, unsupported_non_gaming_use_raw } = session.requirements;
   const nonGamingOnly = shopping && games.length === 0 && Boolean(unsupported_non_gaming_use_raw);
-  const needs = neededRules(rt, parsed, shopping, intent.ids);
+  const allowNamedCatalog = intent.allowNamedCatalog === true;
+  const needs = neededRules(rt, parsed, shopping, intent.ids, allowNamedCatalog);
   let unread = needs.filter(q => !isRead(rt, q));
   if (!shopping) updateAdhoc(rt, intent.ids, needs);
   else if (!nonGamingOnly) refreshQualification(rt, unread, forceEval);
@@ -92,13 +119,12 @@ function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
   }
   const knownIds = productIndex(session);
   const missingProducts = intent.ids.filter(id => !knownIds.has(id) && !session.confirmed_missing_keys.includes('sku:' + id));
-  const lookupSku = !shopping && !session.catalog_loaded && missingProducts.length > 0;
-  if (lookupSku) expected = 'query';
+  if (allowNamedCatalog) expected = 'query';
   const allowed: ActionName[] = [];
   const needsUserRequirements = pending.some(g =>
     ['missing_game', 'game_necessity_ambiguity', 'requirement_conflict'].includes(g.type));
   const canQuery = !reason && !(shopping && needsUserRequirements);
-  if (canQuery && !verifyTier && ((shopping && !session.catalog_loaded) || lookupSku)) allowed.push('query_products');
+  if (canQuery && !verifyTier && ((shopping && !session.catalog_loaded) || allowNamedCatalog)) allowed.push('query_products');
   if (canQuery && unread.length) allowed.push('query_game_rules');
   if (expected === 'clarification' && (session.clarification_used < 3 || resumeGap)) allowed.push('ask_clarification');
   allowed.push('submit_reply');
@@ -126,7 +152,7 @@ function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
       + '最后一句用陈述句引导用户说明预算（已知则沿用）并从四款支持游戏中选择，列出游戏全名。' + capabilities
       + '若属售后保修咨询，末句只引导联系品牌官方售后，不编造电话。';
   }
-  return { expected, reason, ids, missingProducts, hint, shopping, needs, unread, allowed, stats, resumeGap };
+  return { expected, reason, ids, missingProducts, hint, shopping, allowNamedCatalog, needs, unread, allowed, stats, resumeGap };
 }
 
 type Plan = ReturnType<typeof plan>;
@@ -246,7 +272,7 @@ export async function runMode2ActionLoop(rt: TurnRuntime, parsed: ParsedTurnOutp
             return response;
           }
           case 'query_products':
-            prepared.push(prepareQuery(rt, { name: call.name, args: QueryProductsArgsSchema.parse(call.arguments) }, p.unread, seen, p.ids, p.shopping));
+            prepared.push(prepareQuery(rt, { name: call.name, args: QueryProductsArgsSchema.parse(call.arguments) }, p.unread, seen, p.ids, p.shopping, p.allowNamedCatalog));
             break;
           case 'query_game_rules':
             prepared.push(prepareQuery(rt, { name: call.name, args: QueryGameRulesArgsSchema.parse(call.arguments) }, p.unread, seen, p.ids, p.shopping));

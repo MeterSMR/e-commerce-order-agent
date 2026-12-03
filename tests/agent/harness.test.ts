@@ -591,6 +591,95 @@ describe('入口分流、受控查询与确认', () => {
 });
 
 describe('批内咨询、不可变状态与故障恢复', () => {
+  const genshin = {followup_game_name:'原神', followup_game_id:'GAME-03'} as const;
+  function namedFollowup(name: string, game: Partial<ReturnType<typeof parseTurn>['target_reference']> = {}) {
+    const parsed = parseTurn(['single_sku_followup']);
+    parsed.target_reference = {...parsed.target_reference, scope:'model_names', mentioned_model_names:[name], ...game};
+    return parsed;
+  }
+
+  it('C065 空会话按简称查目录及原神支持档，单款六维核验保留未知 CPU 和无独显事实，再问复用缓存', async () => {
+    const d = new Driver();
+    const original = structuredClone(d.state.requirements);
+    const query = namedFollowup('戴尔 XPS 13 2026', genshin);
+    const reply = answer('戴尔 XPS 13 2026 只有核显，不符合原神支持配置的独显要求。CPU 未在本地榜单收录，暂无法比较。');
+    const result = await d.message('目录里的戴尔 XPS 13 2026 能玩原神吗？它的 CPU 性能分是多少？',
+      parse(query), decide(queries(0, 'GAME-03', 'support')), decide(reply));
+    expect(result).toMatchObject({response_kind:'qa_answer', requirement_revision:0, recommendation_batch:null,
+      unable_to_recommend:null, comparison_table:null, execution_error:null});
+    expect(d.traceEnd()).toMatchObject({result_code:'QA', is_substantive_change:false, llm_call_count:3, tool_call_count:2,
+      action_interceptions:[], shown_sku_ids:[]});
+    expect(d.events.filter(e => e.event_type === 'mode2_step').map(e => e.actions))
+      .toEqual([['query_products','query_game_rules'], ['submit_reply']]);
+
+    const id = 'ZOL-2173486';
+    const facts = {expected_reply:'qa_answer', target_sku_ids:[id], products:[{
+      sku_id:id, display_name:'戴尔XPS 13 2026 Core5 320/16GB/512GB', cpu_score:'暂无法比较',
+      specs:{cpu_model:'Intel 酷睿5 320', is_dgpu:false, gpu_model:'核显'},
+    }], adhoc_results:[{game_id:'GAME-03', tier_id:'support', overall:'FAIL', dimensions:{
+      os:{status:'PASS'}, cpu:{status:'UNKNOWN'}, gpu:{status:'FAIL', reason:expect.stringContaining('独立显卡')},
+      vram:{status:'PASS'}, ram:{status:'PASS'}, storage:{status:'PASS'},
+    }}]};
+    expect(d.calls.at(-1)!.context).toMatchObject(facts);
+    const cached = structuredClone(d.state.adhoc_game_checks);
+    expect(Object.keys(cached)).toEqual([id + ':GAME-03:support']);
+    await d.message('再核实一下戴尔 XPS 13 2026 的原神结论', parse(query), decide(reply));
+    expect(d.traceEnd()).toMatchObject({tool_call_count:0, result_code:'QA', is_substantive_change:false});
+    expect(d.calls.at(-1)!.context).toMatchObject(facts);
+    expect(d.state.adhoc_game_checks).toEqual(cached);
+    expect(d.state.requirements).toEqual(original);
+    expect(d.state.evaluations).toEqual({});
+  });
+
+  it('同系列的多种配置和未收录的型号都不产生单款核验，也不将用户自述当作目录事实', async () => {
+    const d = new Driver();
+    await d.start(); // 当前批只展示了一款天选6 Pro，目录中另有两种酷睿配置。
+    const ambiguous = namedFollowup('华硕天选6 Pro', genshin);
+    const result = await d.message('目录里的华硕天选6 Pro 能玩原神吗？', parse(ambiguous),
+      decide(answer('目录中有多种配置，请提供完整配置名。')));
+    expect(result.response_kind).toBe('qa_answer');
+    const unresolved = {expected_reply:'qa_answer', target_sku_ids:[], products:[], adhoc_results:[]};
+    expect(d.calls.at(-1)!.context).toMatchObject(unresolved);
+    const {target_hint} = d.calls.at(-1)!.context as {target_hint:string};
+    for (const config of ['U7-255HX','U9-275HX','锐龙9 8940HX']) expect(target_hint).toContain(config);
+    expect(target_hint).toMatch(/明确|确认/);
+    const absent = namedFollowup('戴尔 XPS 13 不存在版', genshin);
+    const missing = await d.message('卖家说戴尔 XPS 13 不存在版带 RTX 5090，能玩原神吗？', parse(absent),
+      decide(answer('本地目录未找到该配置，无法核验卖家所说的参数或游戏适配。')));
+    expect(missing).toMatchObject({response_kind:'qa_answer', requirement_revision:1, recommendation_batch:null});
+    expect(d.calls.at(-1)!.context).toMatchObject({...unresolved, target_hint:expect.stringMatching(/未收录.*未经核实/)});
+    expect(d.state.adhoc_game_checks).toEqual({});
+    expect(d.traceEnd()).toMatchObject({tool_call_count:0, is_substantive_change:false, shown_sku_ids:first});
+  });
+
+  it('已有批次时允许单款核实荣耀条件价并保留对比表，核实批外机型不授予跨批对比权限', async () => {
+    const d = new Driver();
+    await d.start();
+    const pair = first.slice(0, 2);
+    await d.turn({action:'compare', sku_ids:pair}, step('compare', {items:comparisons(pair)}));
+    const before = structuredClone({requirements:d.state.requirements, current_batch_cards:d.state.current_batch_cards,
+      shown_sku_ids:d.state.shown_sku_ids, last_comparison_table:d.state.last_comparison_table});
+    const name = '荣耀 MagicBook Pro 14';
+    const followup = namedFollowup(name, {followup_game_name:'英雄联盟', followup_game_id:'GAME-01'});
+    const qa = await d.message(name + '卖多少钱？能玩英雄联盟吗？', parse(followup), decide(answer(
+      '本地参考价为6299元，备注为“北京 星辰灰6099，极光绿/月光白6299”。这款只有核显，不符合游戏推荐要求。')));
+    expect(qa).toMatchObject({response_kind:'qa_answer', preserve_current_batch:true, recommendation_batch:null});
+    expect(d.calls.at(-1)!.context).toMatchObject({target_sku_ids:['ZOL-2121879'], products:[{sku_id:'ZOL-2121879',
+      price:{price_min_cny:6299, price_max_cny:6299, price_conditions:'北京 星辰灰6099，极光绿/月光白6299'},
+      specs:{is_dgpu:false}}], adhoc_results:[{game_id:'GAME-01', tier_id:'min', overall:'FAIL'}]});
+    expect(d.traceEnd()).toMatchObject({tool_call_count:0, is_substantive_change:false});
+    const compare = parseTurn(['compare_current_batch']);
+    compare.target_reference = {...compare.target_reference, scope:'model_names',
+      mentioned_model_names:[name, d.state.current_batch_cards![0]!.display_name]};
+    const cross = await d.message('把这台荣耀和当前第一款做个对比', parse(compare),
+      decide(submit({reply_kind:'comparison', comparison_copies:comparisons(['ZOL-2121879', first[0]!])})),
+      decide(answer('只能对比当前展示批次里的电脑。')));
+    expect(cross).toMatchObject({response_kind:'qa_answer', comparison_table:null, preserve_current_batch:true});
+    expect(d.calls.at(-1)!.context).toMatchObject({target_sku_ids:[], products:[]});
+    expect(d.traceEnd()).toMatchObject({tool_call_count:0, action_interceptions:[expect.objectContaining({action:'submit_reply'})]});
+    expect(d.state).toMatchObject(before);
+  });
+
   it('H08 / E13,E14 自然语言本批比较；单款问其他游戏只校验该款', async () => {
     const d = new Driver();
     await d.start();

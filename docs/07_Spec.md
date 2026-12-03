@@ -1247,7 +1247,7 @@ export const ParsedTurnSchema = z.object({
     'answer_clarification',   // 回答上一轮系统澄清问题
     'load_more',              // 自然语言要求“查看更多/换一批”
     'compare_current_batch',  // 自然语言要求对比当前批次
-    'single_sku_followup',    // 对已展示单款追问参数、来源或跨游戏适配
+    'single_sku_followup',    // 点名目录机型或按当前批序号追问单款的参数、性能分、来源或游戏适配
     'ask_data_source',        // 追问价格/参数/性能分数据来源
     'challenge_result',       // 质疑当前推荐结果（如“这款超预算了吧”）
     'hypothetical_question',  // 假设讨论（“如果加到12000会怎样”），不改条件
@@ -1351,6 +1351,7 @@ export type ParsedTurnOutput = z.infer<typeof ParsedTurnSchema>;
 ### 4.3 模式 2：行动决策（`src/agent/mode2-decide.ts`）
 
 - **何时进入**：自然语言选购、澄清答复、改条件重评、单款追问、自然语言对比、结果质疑、范围外/闲聊回答。
+- 单款咨询只点名一个机型且无批次序号时，可先将目录读入会话，与追问游戏的未读档位并行查询。机型名经 NFKC、去空白和小写归一化后优先精确匹配，简称唯一命中时只向模型提供该配置的明细和单款核验结果。多款命中时列出具体配置名供用户选择，零命中时说明目录未收录。只读咨询保留需求修订号和推荐批次，对比仍限当前批次的 2–3 款。
 - 纯 `off_topic` 进入 `qa_answer` 时，用 2–3 句话答复。首句直接说明所问超出服务范围，不展开攻略、教程、科普或分步建议，不查商品或游戏依据，保留当前条件与批次。尾句结合已有预算（未知时请用户说明），列出 4 款支持游戏供选择。涉及售后保修时，尾句引导联系品牌官方售后，不编造电话。
 - 有效用途仅限未覆盖的非游戏选购时，直接提交 `unable_to_recommend`（`R02 / out_of_scope`），说明只核验 4 款支持游戏并引导按这些游戏选购。该分支不查商品或游戏规则、不发澄清、不展示推荐卡。用途尚未说明的选购需求仍走必要澄清。
 - **调用方式**：`tool_choice: 'required'`、`parallel_tool_calls: true`、`temperature: 0.2`。
@@ -1358,8 +1359,8 @@ export type ParsedTurnOutput = z.infer<typeof ParsedTurnSchema>;
 
 | Tool 名称 | 暴露条件 | 参数 Schema 要点 | 执行与程序接管逻辑 |
 | --- | --- | --- | --- |
-| `query_products` | 未读全量目录或需按 SKU 核验 | `{ requirement_revision, mode: "catalog_all" \| "by_sku_ids", sku_ids: string[] \| null, include_sources: boolean }` | 适配器把 `null` 转为 `undefined` 调 `src/tools/query-products.ts`；成功后立即触发 `src/rules/qualification.ts` |
-| `query_game_rules` | 存在未读取的必玩/附加/追问游戏 | `{ requirement_revision, queries: [{ game_id, tier_id: string \| null }] }` | 查 `data/runtime/game-rules.json`；不自动降档；成功后立即重算规则并更新待确认项 |
+| `query_products` | 未读全量目录或需按 SKU 核验 | `{ requirement_revision, mode: "catalog_all" \| "by_sku_ids", sku_ids: string[] \| null, include_sources: boolean }` | 适配器把 `null` 转为 `undefined` 调 `src/tools/query-products.ts`。选购任务重评候选资格，单款咨询用目录定位对应配置。 |
+| `query_game_rules` | 存在未读取的必玩/附加/追问游戏 | `{ requirement_revision, queries: [{ game_id, tier_id: string \| null }] }` | 查 `data/runtime/game-rules.json`，未收录档位不自动降档。选购任务按确认档位重评资格和待确认项，单款追问只对该配置执行六维核验。 |
 | `ask_clarification` | 新发澄清须 `clarification_used < 3`；仍在等待时，单纯反问范围或规则可衔接原缺口 | 常规参数为 `{ question, target_gap }`；衔接原缺口时还须提交非空 `answer_text` 简答反问 | 校验单问并过 C4。新发澄清成功才加 1；衔接时先展示简答，再展示原缺口的问题，计数不变 |
 | `submit_reply` | 始终注册 | 见下方 `SubmitReplyArgsSchema` | 必须通过 C1–C4 发布前检查；通过后由程序直填事实并结束循环，未通过写回原因重选 |
 

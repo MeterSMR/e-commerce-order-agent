@@ -75,7 +75,7 @@ export const ParsedTurnSchema = z.object({
     followup_game_name: z.string().nullable(),
     followup_game_id: gameId.nullable(),
     followup_tier_id: tierId.nullable(),
-  }).strict(),
+  }).strict().describe('即使尚无推荐批次，点名问一款电脑的配置、性能分或能否玩某游戏也是 single_sku_followup。提取用户点名的机型原称和追问的游戏至此；只有用户明确改选购条件时才同时更新需求。'),
 }).strict();
 
 export type ParsedTurnOutput = z.infer<typeof ParsedTurnSchema>;

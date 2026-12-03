@@ -28,11 +28,14 @@ function ruleNeeded(game: GameRequirement, parsed: ParsedTurnOutput): RuleQuery 
   return { game_id: game.game_id, tier_id: game.resolved_tier_id ?? proposed?.mapped_tier_id ?? requestedTier(game.requested_tier_raw) ?? defaultTier(game.game_id) };
 }
 
-export function neededRules(rt: TurnRuntime, parsed: ParsedTurnOutput, shopping: boolean, targetIds: string[]): RuleQuery[] {
+export function neededRules(
+  rt: TurnRuntime, parsed: ParsedTurnOutput, shopping: boolean, targetIds: string[], allowNamedCatalog = false,
+): RuleQuery[] {
   const { session } = rt;
   if (!shopping) {
     const game = parsed.target_reference.followup_game_id;
-    return game && targetIds.length === 1 ? [{ game_id: game, tier_id: parsed.target_reference.followup_tier_id ?? defaultTier(game) }] : [];
+    if (!game || (targetIds.length !== 1 && !allowNamedCatalog)) return [];
+    return [{ game_id: game, tier_id: parsed.target_reference.followup_tier_id ?? defaultTier(game) }];
   }
   return session.requirements.games.flatMap(g => {
     const q = ruleNeeded(g, parsed);
@@ -113,14 +116,17 @@ type PreparedQuery =
   | { name: 'query_products'; mode: 'catalog_all' | 'by_sku_ids'; run(): Promise<ToolEnvelope<QueryProductsData>> }
   | { name: 'query_game_rules'; run(): Promise<ToolEnvelope<QueryGameRulesData>> };
 
-export function prepareQuery(rt: TurnRuntime, action: QueryAction, unread: RuleQuery[], seen: Set<string>, targetIds: string[], shopping: boolean): PreparedQuery {
+export function prepareQuery(
+  rt: TurnRuntime, action: QueryAction, unread: RuleQuery[], seen: Set<string>,
+  targetIds: string[], shopping: boolean, allowNamedCatalog = false,
+): PreparedQuery {
   const { session } = rt;
   if (action.args.requirement_revision !== session.requirements.requirement_revision) throw new RejectedAction('需求修订号不符。');
   if (action.name === 'query_products') {
     const args = action.args;
     if (session.catalog_loaded || seen.has('catalog')) throw new RejectedAction('目录已加载，请复用现有数据。');
     seen.add('catalog');
-    if (!shopping && args.mode !== 'by_sku_ids') throw new RejectedAction('单款事实查询须按指定编号读取。');
+    if (!shopping && !allowNamedCatalog && args.mode !== 'by_sku_ids') throw new RejectedAction('单款事实查询须按指定编号读取。');
     if (shopping && args.mode !== 'catalog_all') throw new RejectedAction('需查询完整目录。');
     if (args.mode === 'by_sku_ids' && (!args.sku_ids?.length || args.sku_ids.some(id => !targetIds.includes(id)))) throw new RejectedAction('只能核实用户所指的机型。');
     if (args.mode === 'catalog_all' && args.sku_ids?.length) throw new RejectedAction('完整目录查询不能附带机型筛选。');
