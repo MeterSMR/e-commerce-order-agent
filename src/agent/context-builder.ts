@@ -1,6 +1,7 @@
 import 'server-only';
 import type {
-  AgentTurnRequest, CandidateEvaluation, ChatTurnResponse, GameRuleTier, ProductItem, SessionState, TurnResponseKind,
+  AgentTurnRequest, CandidateEvaluation, ChatTurnResponse, GameRuleTier, HardConstraintEval, OsFamily,
+  ProductItem, SessionState, TurnResponseKind,
 } from '@/lib/types';
 import { loadProducts } from '@/lib/data-loader';
 import { buildConditionSummaryVM } from '@/rules/view-model';
@@ -96,6 +97,64 @@ function summarizeGameFailures(evaluations: CandidateEvaluation[]) {
   return { counts, overlaps };
 }
 
+type HardDimension = keyof HardConstraintEval['dimensions'];
+type NumericDimension = Exclude<HardDimension, 'os'>;
+interface NumericFailureSummary {
+  failed_sku_count: number;
+  required_min: number | null;
+  required_max: number | null;
+  catalog_min: number | null;
+  catalog_max: number | null;
+  unit: string;
+}
+
+function summarizeHardFailures(session: SessionState, evaluations: CandidateEvaluation[]) {
+  const summary: Partial<Record<NumericDimension, NumericFailureSummary>> & {
+    os?: {failed_sku_count: number; required_family: OsFamily; catalog_families: OsFamily[]};
+  } = {};
+  if (!session.catalog_loaded || !evaluations.length || session.ranked_qualified_sku_ids.length) return summary;
+  const {budget, hardware} = session.requirements;
+  const failCount = (dimension: HardDimension) =>
+    evaluations.filter(e => e.hard_eval.dimensions[dimension]?.status === 'FAIL').length;
+
+  function addNumeric(
+    dimension: NumericDimension, min: number | null, max: number | null, unit: string,
+    read: (product: ProductItem) => (number | null)[],
+  ) {
+    if (min === null && max === null) return;
+    const failed = failCount(dimension);
+    if (!failed) return;
+    // The extrema describe the whole loaded catalog, including products that passed this condition.
+    const known = session.products.flatMap(read).filter((v): v is number => v !== null && Number.isFinite(v));
+    summary[dimension] = {
+      failed_sku_count: failed, required_min: min, required_max: max, unit,
+      catalog_min: known.length ? Math.min(...known) : null,
+      catalog_max: known.length ? Math.max(...known) : null,
+    };
+  }
+
+  const floor = budget.kind === 'hard_min' ? budget.min_cny : 'hard_min_cny' in budget ? budget.hard_min_cny : null;
+  const ceiling = budget.kind === 'hard_max' ? budget.max_cny : 'hard_max_cny' in budget ? budget.hard_max_cny : null;
+  addNumeric('budget', floor, ceiling, '元', ({price}) => {
+    const {price_min_cny: low, price_max_cny: high} = price;
+    return low !== null && high !== null && Number.isFinite(low) && Number.isFinite(high) && low > 0 && high >= low ? [low, high] : [];
+  });
+  addNumeric('ram', hardware.min_ram_gb, null, 'GB', p => [p.specs.ram_gb]);
+  addNumeric('storage', hardware.min_storage_gb, null, 'GB', p => [p.specs.storage_gb]);
+  addNumeric('refresh_hz', hardware.min_refresh_hz, null, 'Hz', p => [p.specs.refresh_hz]);
+  addNumeric('screen_size', hardware.screen_size_min_in, hardware.screen_size_max_in, '英寸', p => [p.specs.screen_size_in]);
+  addNumeric('weight', null, hardware.max_weight_kg, 'kg', p => [p.specs.weight_kg]);
+  if (hardware.os_family !== null) {
+    const failed = failCount('os');
+    if (failed) {
+      const known = session.products.filter(p => p.specs.os_raw && p.specs.os_family !== 'other');
+      summary.os = {failed_sku_count: failed, required_family: hardware.os_family,
+        catalog_families: [...new Set(known.map(p => p.specs.os_family))].sort()};
+    }
+  }
+  return summary;
+}
+
 export function ruleStats(session: SessionState) {
   const items = Object.values(session.evaluations).filter(e => e.evaluated_at_revision === session.requirements.requirement_revision);
   const unknown = items.filter(e => e.overall_status === 'UNKNOWN').flatMap(e => [
@@ -107,6 +166,7 @@ export function ruleStats(session: SessionState) {
     hard_fail_count: items.filter(e => e.hard_eval.overall === 'FAIL').length,
     hard_unknown_count: items.filter(e => e.hard_eval.overall === 'UNKNOWN').length,
     qualified_count: session.ranked_qualified_sku_ids.length,
+    hard_fail_reasons: summarizeHardFailures(session, items),
     game_fail_reasons: summarizeGameFailures(items),
     unknown_candidate_count: items.filter(e => e.overall_status === 'UNKNOWN').length, unknown_reasons: [...new Set(unknown)],
   };

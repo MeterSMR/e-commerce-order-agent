@@ -3,6 +3,12 @@ import type {
   ProductItem, TriState,
 } from '@/lib/types';
 
+/** Convert binary TB and half-TB estimates from the parser to catalog GB. */
+export function normalizeStorageGb(gb: number | null): number | null {
+  if (gb !== null && gb >= 1024 && gb % 512 === 0) return (gb / 1024) * 1000;
+  return gb;
+}
+
 export function combineChecks(states: TriState[]): TriState {
   if (states.includes('FAIL')) return 'FAIL';
   return states.includes('UNKNOWN') ? 'UNKNOWN' : 'PASS';

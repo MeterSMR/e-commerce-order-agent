@@ -511,6 +511,69 @@ describe('入口分流、受控查询与确认', () => {
     expect(latestContexts[1]!.rule_statistics.game_fail_reasons).toEqual(expectedReasons);
   });
 
+  it('C063 模式 1 返回 2048GB 时按 2TB 筛选，用目录容量上限解释 R02；放宽后重新核验', async () => {
+    const d = new Driver();
+    const parsed = parseTurn(['shopping_requirement'], {
+      budget_action:'set', budget_kind:'hard_max', budget_value_1:20000, games_action:'merge',
+      games:[{...league, raw_game_name:'原神', mapped_game_id:'GAME-03'}],
+    });
+    parsed.requirement_patch.hardware_patch.min_storage_gb = 2048;
+    const result = await d.message('预算 20000 以内，硬盘必须 2TB 以上，玩原神',
+      parse(parsed), decide([queries()[0]!]), decide(unable('no_match')));
+    expect(d.state.requirements.hardware.min_storage_gb).toBe(2000);
+    expect(d.state.requirements.games).toMatchObject([{game_id:'GAME-03', resolved_tier_id:'support', necessity:'required'}]);
+    expect(result).toMatchObject({response_kind:'unable_to_recommend', unable_to_recommend:{reason_category:'no_match'},
+      condition_summary:{hardware_constraints:['存储 ≥ 2TB']}, recommendation_batch:null, execution_error:null});
+    expect(d.traceEnd()).toMatchObject({result_code:'R02', tool_call_count:1, shown_sku_ids:[]});
+
+    const decision = d.calls.at(-1)!;
+    expect(decision.tools).toEqual(['submit_reply']);
+    expect(decision.context).toMatchObject({expected_reason:'no_match', target_sku_ids:[], rule_statistics:{
+      catalog_count:28, hard_fail_count:28, hard_pass_count:0, hard_unknown_count:0, qualified_count:0,
+      hard_fail_reasons:{
+        storage:{failed_sku_count:28, required_min:2000, required_max:null, catalog_min:256, catalog_max:1000, unit:'GB'},
+        budget:{failed_sku_count:1, required_max:20000, catalog_max:25999},
+      },
+    }});
+    const {target_hint} = decision.context as {target_hint:string};
+    expect(target_hint).toContain('hard_fail_reasons');
+    expect(target_hint).toMatch(/目录[^。]*(?:最大|上限)/);
+    expect(target_hint).toMatch(/硬盘|存储/);
+    expect(target_hint).toMatch(/用户.{0,8}(?:确认|同意)/);
+    const candidates = Object.values(d.state.evaluations);
+    expect(candidates).toHaveLength(28);
+    for (const candidate of candidates) {
+      expect(candidate).toMatchObject({hard_eval:{dimensions:{storage:{status:'FAIL'}}},
+        required_game_evals:null, optional_game_evals:null});
+    }
+
+    // 明确同意改为 1TB 后复用目录；此时才需要读取原神规则。
+    const changed = parseTurn(['modify_requirements']);
+    changed.requirement_patch.hardware_patch.min_storage_gb = 1000;
+    const recovered = await d.message('那改成至少 1TB，其他不变', parse(changed),
+      decide([queries(2, 'GAME-03', 'support')[1]!]), recommendNext());
+    expect(recovered.recommendation_batch?.cards.length).toBeGreaterThan(0);
+    expect(d.traceEnd()).toMatchObject({result_code:'R01', tool_call_count:1});
+    for (const req of d.calls.slice(-2)) {
+      const ctx = req.context as {rule_statistics:{hard_fail_reasons:object}; target_hint:string};
+      expect(ctx.rule_statistics.hard_fail_reasons).toEqual({});
+      expect(ctx.target_hint).not.toContain('hard_fail_reasons');
+    }
+  });
+
+  it('重量上限仅统计已知超重的 27 款，余下 1 款重量未知时保留证据不足', async () => {
+    const d = new Driver();
+    const parsed = parseTurn(['shopping_requirement'], {budget_action:'set', budget_kind:'hard_max', budget_value_1:30000,
+      games_action:'merge', games:[league]});
+    parsed.requirement_patch.hardware_patch.max_weight_kg = 0.7;
+    const result = await d.message('三万元以内玩英雄联盟，只看重量不超过 0.7kg 的机型',
+      parse(parsed), decide([queries()[0]!]), decide(unable('insufficient_evidence')));
+    expect(result.unable_to_recommend?.reason_category).toBe('insufficient_evidence');
+    expect(d.calls.at(-1)!.context).toMatchObject({rule_statistics:{hard_fail_count:27, hard_unknown_count:1,
+      hard_fail_reasons:{weight:{failed_sku_count:27, required_min:null, required_max:0.7,
+        catalog_min:0.798, catalog_max:3.3, unit:'kg'}}}});
+  });
+
   it('H09 / E10 缺 64 位证据只报证据不足；重复查询不得再次执行', async () => {
     const d = new Driver();
     const q = queries(1, 'GAME-02');

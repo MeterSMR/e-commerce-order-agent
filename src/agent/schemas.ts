@@ -49,7 +49,8 @@ export const ParsedTurnSchema = z.object({
     }).strict()),
     hardware_patch: z.object({
       min_ram_gb: numeric, clear_ram: z.boolean(),
-      min_storage_gb: numeric, clear_storage: z.boolean(),
+      min_storage_gb: numeric.describe('用户要求的最低标称硬盘容量，按十进制 GB 填写。1TB 填 1000，2TB 填 2000，512GB 填 512。TB 不按 1024 换算。未提及填 null。'),
+      clear_storage: z.boolean(),
       max_weight_kg: numeric, clear_weight: z.boolean(),
       min_refresh_hz: numeric, clear_refresh_hz: z.boolean(),
       screen_size_min_in: numeric, screen_size_max_in: numeric, clear_screen_size: z.boolean(),

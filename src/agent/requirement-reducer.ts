@@ -4,6 +4,7 @@ import type {
   PendingConfirmation, PendingConfirmationType, SessionState, SoftPreference, SupportedGameId,
 } from '@/lib/types';
 import type { ParsedTurnOutput } from './schemas';
+import { normalizeStorageGb } from '@/rules/hard-constraints';
 import { freshSession } from './session-store';
 
 type Patch = ParsedTurnOutput['requirement_patch'];
@@ -131,7 +132,7 @@ function applyHardware(previous: HardwareConstraints, patch: Patch['hardware_pat
   const take = <T>(clear: boolean, updated: T | null, prior: T | null) => clear ? null : updated ?? prior;
   return {
     min_ram_gb: take(patch.clear_ram, patch.min_ram_gb, previous.min_ram_gb),
-    min_storage_gb: take(patch.clear_storage, patch.min_storage_gb, previous.min_storage_gb),
+    min_storage_gb: take(patch.clear_storage, normalizeStorageGb(patch.min_storage_gb), previous.min_storage_gb),
     max_weight_kg: take(patch.clear_weight, patch.max_weight_kg, previous.max_weight_kg),
     min_refresh_hz: take(patch.clear_refresh_hz, patch.min_refresh_hz, previous.min_refresh_hz),
     screen_size_min_in: take(patch.clear_screen_size, patch.screen_size_min_in, previous.screen_size_min_in),

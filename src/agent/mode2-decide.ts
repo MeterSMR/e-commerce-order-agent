@@ -103,7 +103,11 @@ function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
   if (expected === 'clarification' && (session.clarification_used < 3 || resumeGap)) allowed.push('ask_clarification');
   allowed.push('submit_reply');
   let hint = intent.hint;
-  if (expected === 'unable_to_recommend' && reason === 'no_match' && stats.hard_pass_count > 0) {
+  if (expected === 'unable_to_recommend' && reason === 'no_match' && stats.hard_pass_count === 0) {
+    hint = '根据 rule_statistics.hard_fail_reasons，用通俗中文说明用户要求、未满足的款数和目录已知边界。优先解释单项就排除了全部机型的条件，针对该条件给建议。'
+      + '例如硬盘容量不足时，写清目录最大硬盘容量，按十进制换算为用户使用的单位（1TB = 1000GB）。'
+      + '目录极值只说明该项配置，不代表有机型满足其他条件或已通过游戏核验。给出可由用户确认的调整建议，不擅自放宽条件或编造机型。';
+  } else if (expected === 'unable_to_recommend' && reason === 'no_match' && stats.hard_pass_count > 0) {
     hint = '在说明中说清满足预算和其他硬条件的机型有几款，按 rule_statistics.game_fail_reasons.counts 逐项说明必要游戏的具体淘汰原因和款数。'
       + 'overlaps 表示同一批机型同时有多个原因，表述为“其中”，不要重复计数。只使用已核验的结果，不推测超预算机型的游戏表现或差价。'
       + '给出下一步建议：用户可以主动调整预算或其他条件后重新筛选，未经确认不得放宽预算或推荐不达标机型。';

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { BudgetConstraint } from '@/lib/types';
 import { formatDisplayName, formatStorage } from '@/lib/formatters';
 import { evaluateCatalogQualification } from '@/rules/qualification';
-import { evaluateHardConstraints } from '@/rules/hard-constraints';
+import { evaluateHardConstraints, normalizeStorageGb } from '@/rules/hard-constraints';
 import { evaluateSingleGameSuitability } from '@/rules/game-suitability';
 import { rankQualifiedCandidates, sliceNextBatch } from '@/rules/ranking';
 import { games, max, needs, product, products, productsById, tiers } from './fixtures';
@@ -81,6 +81,13 @@ it('T-L1-08 U04/U10 sorts lightweight first, unknown last and preserves original
   expect(evaluateHardConstraints(product('1992889'), req).dimensions.weight?.status).toBe('UNKNOWN');
   req.hardware.min_storage_gb = 1000;
   expect(evaluateHardConstraints(sku, req).dimensions.storage?.status).toBe('PASS');
+});
+
+it.each([
+  [null, null], [256, 256], [512, 512], [750, 750], [1000, 1000],
+  [1024, 1000], [1500, 1500], [1536, 1500], [2000, 2000], [2048, 2000], [4096, 4000],
+])('U04 normalizes parsed storage %s to %s catalog GB', (parsed, expected) => {
+  expect(normalizeStorageGb(parsed)).toBe(expected);
 });
 
 it('U09 skips CPU for a whole equal-priority group if any member lacks its score', () => {
