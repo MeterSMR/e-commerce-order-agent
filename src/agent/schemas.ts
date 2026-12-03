@@ -17,7 +17,12 @@ export const ParsedTurnSchema = z.object({
     'load_more', 'compare_current_batch', 'single_sku_followup', 'ask_data_source',
     'challenge_result', 'hypothetical_question', 'cancel_comparison', 'end_task',
     'reset_task', 'ask_capabilities', 'off_topic',
-  ])).min(1),
+  ])).min(1).describe(
+    '按用户本轮请求的实际任务识别意图。ask_capabilities 仅用于询问本导购本身的支持游戏、配置核验方式、价格或数据口径、服务边界。'
+    + '基于本地 28 款商品目录或 4 款游戏依据的具体选购、比较、追问和来源查询沿用各自的意图。'
+    + '其余需要通用常识或联网信息的泛咨询一律归入 off_topic，包括索要外部攻略或推荐文章、硬件架构与技术原理科普、泛选机教程、实时比价下单、售后保修及旅游闲聊。'
+    + '例如“你能联网吗”是询问服务边界，“有没有攻略推荐来看看”是索要外部内容，仅填 off_topic。混有实质选购需求时同时保留对应选购意图。',
+  ),
   secondary_questions: z.array(z.string()),
   is_synonym_rephrase: z.boolean(),
   is_hypothetical_only: z.boolean(),

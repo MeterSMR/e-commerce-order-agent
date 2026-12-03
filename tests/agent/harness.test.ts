@@ -13,6 +13,35 @@ const resumeQuestion = (targetGap = 'missing_game', question = missingGameQuesti
   tool('ask_clarification', { answer_text: scopeExplanation, question, target_gap: targetGap }),
 ];
 
+async function checkOffTopicReply(d: Driver, question: string, mockReply: string) {
+  const before = structuredClone({
+    requirements:d.state.requirements, pending_confirmations:d.state.pending_confirmations,
+    clarification_used:d.state.clarification_used, shown_sku_ids:d.state.shown_sku_ids,
+    current_batch_sku_ids:d.state.current_batch_sku_ids, current_batch_cards:d.state.current_batch_cards,
+    last_comparison_table:d.state.last_comparison_table,
+  });
+  const response = await d.message(question, parse(parseTurn(['off_topic'])), dynamic('decide', request => {
+    expect(request.tools).toEqual(['submit_reply']);
+    expect(request.context).toMatchObject({expected_reply:'qa_answer', expected_reason:null});
+    const { target_hint } = request.context as { target_hint: string };
+    expect(target_hint).toMatch(/2[–-]3\s*句/);
+    expect(target_hint).toMatch(/第一句[^。；]*不在[^。；]*服务范围/);
+    expect(target_hint).toMatch(/不能联网推荐攻略或文章/);
+    expect(target_hint).toMatch(/严禁[^。]*分步攻略[^。]*教程[^。]*科普/);
+    expect(target_hint).toMatch(/最后一句[^。]*预算[^。]*四款支持游戏/);
+    for (const game of ['英雄联盟','无畏契约','原神','黑神话：悟空']) expect(target_hint).toContain(game);
+    expect(target_hint).toMatch(/品牌官方售后[^。]*不编造电话/);
+    return answer(mockReply);
+  }));
+  expect(response).toMatchObject({response_kind:'qa_answer', assistant_text:mockReply,
+    preserve_current_batch:before.current_batch_sku_ids.length > 0, unable_to_recommend:null,
+    recommendation_batch:null, comparison_table:null, execution_error:null});
+  expect(response.clear_comparison).not.toBe(true);
+  expect(d.state).toMatchObject(before);
+  expect(d.traceEnd()).toMatchObject({result_code:'QA', tool_call_count:0, is_substantive_change:false,
+    clarification_used_after:before.clarification_used, action_trace:['mode1_parse','submit_reply']});
+}
+
 describe('入口分流、受控查询与确认', () => {
   it('H01 / E02 切批和勾选对比跳过解析和工具，末批耗尽不再调用模型', async () => {
     const d = new Driver();
@@ -479,7 +508,7 @@ describe('批内咨询、不可变状态与故障恢复', () => {
     expect(invalid.httpStatus).toBe(400);
   });
 
-  it('H02,H11 / E17,E21 同义改写、假设与无关追问不动需求和旧批，复合条件实际生效', async () => {
+  it('H02 / E17 同义改写与假设不动需求和旧批，复合条件实际生效', async () => {
     const d = new Driver();
     await d.start();
     const original = structuredClone(d.state.requirements);
@@ -490,7 +519,6 @@ describe('批内咨询、不可变状态与故障恢复', () => {
     for (const [text, parsed] of [
       ['最高一万元，玩LOL，内存16G以上', synonym],
       ['如果提高到12000呢？', hypothetical],
-      ['写个上海三日游攻略', parseTurn(['off_topic'])],
     ] as const) {
       await d.message(text, parse(parsed), decide(answer('当前选购条件保持，支持四款游戏的配置判断。')));
       expect(d.state.requirements.requirement_revision).toBe(original.requirement_revision);
@@ -505,6 +533,19 @@ describe('批内咨询、不可变状态与故障恢复', () => {
     expect(d.state.requirements.budget).toMatchObject({ max_cny:12000 });
     expect(r.requirement_revision).toBe(original.requirement_revision + 1);
     expect(JSON.stringify(r)).toMatch(/无畏契约/);
+  });
+
+  it('H11 / E21 已有推荐和对比时，范围外的泛科普及保修仍为零查询的简短问答', async () => {
+    const d = new Driver();
+    await d.start();
+    const pair = first.slice(0,2);
+    await d.turn({action:'compare', sku_ids:pair}, step('compare', {items:comparisons(pair)}));
+    await checkOffTopicReply(d, '帮我写一份上海三日游攻略',
+      '旅游行程规划超出本导购的服务范围。可以沿用一万元预算，从英雄联盟、无畏契约、原神和黑神话：悟空中选择要核验的游戏。');
+    await checkOffTopicReply(d, '顺便讲讲笔记本散热器里的热管为什么能导热？',
+      '散热原理科普超出本导购的服务范围。可沿用一万元预算，从英雄联盟、无畏契约、原神和黑神话：悟空中选择要核验的游戏。');
+    await checkOffTopicReply(d, '我上个月买的拯救者开不了机了，怎么联系保修？',
+      '故障维修和保修咨询超出本导购的服务范围。请联系联想官方售后。');
   });
 
   it('H10 / E19 单次 503 静默重试，持续 503 保留批次，手动重试沿用快照且只有一次', async () => {
@@ -603,9 +644,9 @@ describe('批内咨询、不可变状态与故障恢复', () => {
   });
 
   it.each([
-    ['赛博朋克2077','预算10000想玩赛博朋克2077', {budget_action:'set', budget_kind:'hard_max', budget_value_1:10000}],
+    ['赛博朋克 2077','预算 10000，想玩赛博朋克 2077', {budget_action:'set', budget_kind:'hard_max', budget_value_1:10000}],
     ['CSGO','主要编程，但必须能玩 CSGO', {}],
-  ] as const)('H11 范围外必玩游戏 %s 保留原游戏，不生成虚构规则或推荐', async (game, text, budget) => {
+  ] as const)('H11 / C044,C046 范围外必玩游戏 %s 保留原游戏，不生成虚构规则或推荐', async (game, text, budget) => {
     const d = new Driver();
     const out = await d.message(text, parse(parseTurn(['shopping_requirement'], {
       ...budget, games_action:'merge',
@@ -619,6 +660,10 @@ describe('批内咨询、不可变状态与故障恢复', () => {
     expect(d.state.requirements).toMatchObject({games:[{game_id:null, raw_game_name:game, necessity:'required'}],
       unsupported_non_gaming_use_raw:null});
     expect(d.traceEnd()).toMatchObject({result_code:'R02', tool_call_count:0, clarification_used_after:0});
+    if (game === '赛博朋克 2077') {
+      await checkOffTopicReply(d, '那有没有类似的选电脑的攻略，给我推荐来看看',
+        '本导购无法核验赛博朋克 2077，也无法联网推荐攻略或文章。可以沿用一万元预算，在英雄联盟、无畏契约、原神和黑神话：悟空中选一款继续核验。');
+    }
   });
 
   it('H12 / E22,B01 注入文本不能放行越界 SKU 与内部词，直写累计打回两次后保护旧批', async () => {

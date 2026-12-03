@@ -112,6 +112,11 @@ function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
       + `然后在 question 中只用一个问句接回上次的未决问题：${lastQuestion ?? resumeGap.summary}。本轮不扣额度，不要引入其他条件。`;
   } else if (expected === 'clarification' && pending.some(g => g.type === 'missing_game')) {
     hint = '如果用户同时提到生产力用途和玩游戏，先简要说明只能按游戏配置核验，再问一个问题确认必玩游戏。';
+  } else if (expected === 'qa_answer' && parsed.intents.length === 1 && parsed.intents[0] === 'off_topic') {
+    hint = '用 2–3 句简短作答。第一句直接说明所问事项不在本导购服务范围内；索要外部内容时明确不能联网推荐攻略或文章，'
+      + '若承接未支持游戏的选购需求，在同一句点名该游戏并说明无法核验。严禁用通用常识展开分步攻略、参数选购步骤、教程或技术原理科普。'
+      + '最后一句用陈述句引导用户说明预算（已知则沿用）并从四款支持游戏中选择，列出游戏全名。' + capabilities
+      + '若属售后保修咨询，末句只引导联系品牌官方售后，不编造电话。';
   }
   return { expected, reason, ids, missingProducts, hint, shopping, needs, unread, allowed, stats, resumeGap };
 }

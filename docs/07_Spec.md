@@ -1232,6 +1232,7 @@ export async function handleAgentTurn(
 - **何时进入**：仅 `action: "message"`（用户发自然语言）时执行。
 - **权限**：不传 `tools`，`response_format: zodResponseFormat(ParsedTurnSchema, 'parsed_turn')`，`temperature: 0`。
 - **职责**：只做语义理解与结构化提取，不查商品、不改内存、不给推荐。是否算实质变更、是否清空旧批、是否冲突由 `src/agent/requirement-reducer.ts` 确定性判定。
+- 能力白名单包括基于本地 28 款目录和 4 款游戏依据的核验、比较、追问，以及本导购支持范围与核验规则的说明。按用户实际所问识别意图：外部攻略、教程、硬件科普等需要通用常识或联网信息的泛咨询，即使涉及电脑，也归入 `off_topic`。
 - 用户明确为剪辑、建模、设计、办公或编程等纯非游戏用途选购电脑时，在 `requirement_patch.unsupported_non_gaming_use_raw` 中提取用途原话。已有游戏需求时，只有明确改为纯非游戏用途才填写。用途未说明、同时有游戏需求（即使没点名游戏）、仅作咨询或假设时填 `null`。
 - **预算解析**：首次给出单一金额且不带模糊词，如“预算 12000”，按硬上限 `hard_max` 处理。“左右 / 大概 / 上下 / 差不多”等模糊词表示目标预算，如“9000 左右”记为 `target`。只有明确“不能低于”时才记硬下限。“7000–10000”是期望区间，“9000 左右，最多 11000”是目标加硬上限。已有预算时，“预算改成 12000”沿用原性质；明确要求改性质时按新表述更新，保留其他仍有效的边界。
 
@@ -1253,8 +1254,8 @@ export const ParsedTurnSchema = z.object({
     'cancel_comparison',      // “不用比了”，只关比较留任务
     'end_task',               // “不买了先结束”
     'reset_task',             // “重新开始”
-    'ask_capabilities',       // 询问支持范围或通用核验规则
-    'off_topic',              // 与笔记本选购无关
+    'ask_capabilities',       // 仅询问本导购的支持范围、游戏、核验方式或价格与数据口径
+    'off_topic',              // 能力白名单外的泛咨询，包括与电脑有关的攻略、教程或科普
   ])).min(1),
 
   /** 模型识别的次要咨询问题（供模式 2 顺带作答，防止多意图漏答） */
@@ -1350,6 +1351,7 @@ export type ParsedTurnOutput = z.infer<typeof ParsedTurnSchema>;
 ### 4.3 模式 2：行动决策（`src/agent/mode2-decide.ts`）
 
 - **何时进入**：自然语言选购、澄清答复、改条件重评、单款追问、自然语言对比、结果质疑、范围外/闲聊回答。
+- 纯 `off_topic` 进入 `qa_answer` 时，用 2–3 句话答复。首句直接说明所问超出服务范围，不展开攻略、教程、科普或分步建议，不查商品或游戏依据，保留当前条件与批次。尾句结合已有预算（未知时请用户说明），列出 4 款支持游戏供选择。涉及售后保修时，尾句引导联系品牌官方售后，不编造电话。
 - 有效用途仅限未覆盖的非游戏选购时，直接提交 `unable_to_recommend`（`R02 / out_of_scope`），说明只核验 4 款支持游戏并引导按这些游戏选购。该分支不查商品或游戏规则、不发澄清、不展示推荐卡。用途尚未说明的选购需求仍走必要澄清。
 - **调用方式**：`tool_choice: 'required'`、`parallel_tool_calls: true`、`temperature: 0.2`。
 - **受控动作工具注册表（最多 4 个，`strict: true`）**：
