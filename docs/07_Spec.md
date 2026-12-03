@@ -1231,6 +1231,7 @@ export async function handleAgentTurn(
 - **何时进入**：仅 `action: "message"`（用户发自然语言）时执行。
 - **权限**：不传 `tools`，`response_format: zodResponseFormat(ParsedTurnSchema, 'parsed_turn')`，`temperature: 0`。
 - **职责**：只做语义理解与结构化提取，不查商品、不改内存、不给推荐。是否算实质变更、是否清空旧批、是否冲突由 `src/agent/requirement-reducer.ts` 确定性判定。
+- **预算解析**：首次给出单一金额且不带模糊词，如“预算 12000”，按硬上限 `hard_max` 处理。“左右 / 大概 / 上下 / 差不多”等模糊词表示目标预算，如“9000 左右”记为 `target`。只有明确“不能低于”时才记硬下限。“7000–10000”是期望区间，“9000 左右，最多 11000”是目标加硬上限。已有预算时，“预算改成 12000”沿用原性质；明确要求改性质时按新表述更新，保留其他仍有效的边界。
 
 ```typescript
 import { z } from 'zod';
@@ -1275,9 +1276,9 @@ export const ParsedTurnSchema = z.object({
   requirement_patch: z.object({
     budget_action: z.enum(['keep', 'set', 'clear']),
     budget_kind: z.enum(['hard_max', 'hard_min', 'target', 'preferred_range', 'target_with_hard_max']).nullable(),
-    budget_value_1: z.number().nullable(), // max / min / target / low
-    budget_value_2: z.number().nullable(), // high / hard_max（区间或双值时使用）
-    budget_preserves_existing_nature: z.boolean(), // “预算改成12000”时保留原目标/硬上限性质
+    budget_value_1: z.number().nullable(), // 上限、明确的硬下限、目标或期望区间低端，单位元
+    budget_value_2: z.number().nullable(), // 期望区间高端、目标搭配的硬上限，或双硬边界中的明确下限
+    budget_preserves_existing_nature: z.boolean(), // 已有预算且仅改金额时为 true，首次设定或明确改性质时为 false
 
     games_action: z.enum(['keep', 'merge', 'replace', 'clear']),
     games: z.array(z.object({

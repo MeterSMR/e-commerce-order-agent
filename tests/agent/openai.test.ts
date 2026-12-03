@@ -107,6 +107,10 @@ describe.each(['chat_completions', 'responses'] as const)('%s wire contract', pr
       expect(spec.strict).toBe(true);
       assertStrict(spec.schema);
       if (mode === 'parse') {
+        const budgetGuide = spec.schema.properties.requirement_patch.properties.budget_kind.description;
+        expect(budgetGuide).toMatch(/预算\s*12000[^。；]*hard_max/);
+        expect(budgetGuide).toMatch(/9000\s*左右[^。；]*target/);
+        expect(budgetGuide).toContain('budget_preserves_existing_nature');
         const validate = new Ajv().compile(spec.schema);
         const turn = parseTurn(['shopping_requirement']);
         expect(validate(turn)).toBe(true);

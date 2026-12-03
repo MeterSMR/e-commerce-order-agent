@@ -111,9 +111,10 @@ describe('入口分流、受控查询与确认', () => {
   it('C035 等待中反问范围及规则，通过门禁后继续等用户选游戏，再次反问不扣次', async () => {
     const d = new Driver();
     const initial = await d.message('预算 9000 买游戏本', parse(parseTurn(['shopping_requirement'], {
-      budget_action:'set', budget_kind:'target', budget_value_1:9000,
+      budget_action:'set', budget_kind:'hard_max', budget_value_1:9000,
     })), decide(ask()));
     expect(initial.response_kind).toBe('clarification');
+    expect(initial.condition_summary.budget_label).toBe('最高 9,000 元');
     const original = structuredClone(d.state.requirements);
     const pending = structuredClone(d.state.pending_confirmations);
     expect(pending).toEqual([expect.objectContaining({type:'missing_game', blocking_r01:true})]);
@@ -241,6 +242,76 @@ describe('入口分流、受控查询与确认', () => {
     expect(d.state.shown_sku_ids).toEqual([]);
     expect(d.state.requirements.budget).toMatchObject({kind: 'hard_max', max_cny: 4000});
     expect(d.traceEnd().action_interceptions).not.toEqual([]);
+  });
+
+  it.each([
+    {ceiling:12000, qualified:10, rangeStatus:'UNKNOWN'},
+    {ceiling:15000, qualified:11, rangeStatus:'PASS'},
+  ])('C036 及预算边界：模拟解析后保持 $ceiling 元硬上限，用户确认黑神话最低配置才发布首批', async ({ceiling, qualified, rangeStatus}) => {
+    const d = new Driver();
+    const game = {...league, raw_game_name:'黑神话', mapped_game_id:'GAME-04'} as const;
+    const budgetLabel = '最高 ' + ceiling.toLocaleString('zh-CN') + ' 元';
+    const initial = parseTurn(['shopping_requirement'], {
+      budget_action:'set', budget_kind:'hard_max', budget_value_1:ceiling,
+      games_action:'merge', games:[game], experience_target_raw:'必须高画质稳 60 帧',
+    });
+    const pending = await d.message(`预算 ${ceiling}，黑神话必须高画质稳 60 帧`, parse(initial),
+      decide(ask('experience_scope','这里只核验配置要求，无法验证实际运行表现，可以按已收录的配置选吗？')));
+    expect(pending).toMatchObject({response_kind:'clarification', recommendation_batch:null,
+      condition_summary:{budget_label:budgetLabel}});
+    expect(d.traceEnd()).toMatchObject({result_code:'R03', pending_confirmations:['experience_scope'], shown_sku_ids:[]});
+
+    const confirmed = parseTurn(['answer_clarification'], {
+      games_action:'merge', games:[{...game, requested_tier_raw:'最低配置', mapped_tier_id:'min'}],
+    });
+    confirmed.confirmations.accept_verifiable_experience_scope = true;
+    const result = await d.message('行，按最低配置看就行', parse(confirmed), decide(queries(2, 'GAME-04')), recommendNext());
+    expect(result).toMatchObject({response_kind:'recommendation', condition_summary:{budget_label:budgetLabel},
+      recommendation_batch:{total_qualified_count:qualified, batch_header_summary:expect.stringContaining('不代表实际画质与帧率保证')}});
+    expect(result.recommendation_batch?.cards).toHaveLength(3);
+    expect(d.traceEnd()).toMatchObject({result_code:'R01', pending_confirmations:[], effective_requirements:{
+      budget:{kind:'hard_max', max_cny:ceiling}, games:[{game_id:'GAME-04', necessity:'required', resolved_tier_id:'min'}],
+      experience_target:{accepted_verifiable_scope:true},
+    }});
+
+    const eligible = d.state.ranked_qualified_sku_ids;
+    expect(eligible).toHaveLength(qualified);
+    for (const sid of eligible) {
+      const product = d.state.products.find(p => p.sku_id === sid)!;
+      expect(product.price.price_max_cny).toBeLessThanOrEqual(ceiling);
+      expect(d.state.evaluations[sid]?.required_game_evals?.['GAME-04:min']?.overall).toBe('PASS');
+    }
+    // 惠普暗影精灵 Pro 16 的 11,899–12,499 元区间只跨越第一组上限。
+    expect(d.state.evaluations['ZOL-2164760']).toMatchObject({hard_eval:{budget_status:rangeStatus}, overall_status:rangeStatus});
+    expect(eligible.includes('ZOL-2164760')).toBe(rangeStatus === 'PASS');
+    for (const sid of ['ZOL-2127545','ZOL-2122122']) {
+      expect(d.state.evaluations[sid]).toMatchObject({hard_eval:{budget_status:'FAIL'}, overall_status:'FAIL'});
+      expect(eligible).not.toContain(sid);
+    }
+    expect(result.recommendation_batch?.cards.map(c => c.sku_id)).toEqual(eligible.slice(0,3));
+  });
+
+  it('约 9,000 元的目标预算允许保留超目标合格款，仅改数字时沿用目标性质', async () => {
+    const d = new Driver();
+    const initial = parseTurn(['shopping_requirement'], {
+      budget_action:'set', budget_kind:'target', budget_value_1:9000, games_action:'merge', games:[league],
+    });
+    const result = await d.message('预算 9000 左右，想玩英雄联盟', parse(initial), decide(queries()), recommendNext());
+    expect(result).toMatchObject({response_kind:'recommendation', condition_summary:{budget_label:'9,000 元左右'}});
+    expect(d.state.evaluations['ZOL-2127545']).toMatchObject({
+      hard_eval:{budget_status:'PASS', budget_band:'over_target_unbounded'}, overall_status:'PASS',
+    });
+    expect(d.state.ranked_qualified_sku_ids).toContain('ZOL-2127545');
+    for (const card of result.recommendation_batch!.cards) {
+      expect(d.state.evaluations[card.sku_id]?.hard_eval.budget_band).toBe('within_target');
+    }
+    const edit = parseTurn(['modify_requirements'], {
+      budget_action:'set', budget_kind:null, budget_value_1:12000, budget_preserves_existing_nature:true,
+    });
+    const updated = await d.message('预算改成 12000', parse(edit), recommendNext());
+    expect(updated.response_kind).toBe('recommendation');
+    expect(d.state.requirements.budget).toMatchObject({kind:'target', target_cny:12000});
+    expect(d.traceEnd().tool_call_count).toBe(0);
   });
 
   it.each(['over_target_budget', 'experience_scope', 'unsupported_tier'] as const)(

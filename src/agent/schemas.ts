@@ -30,10 +30,10 @@ export const ParsedTurnSchema = z.object({
   requirement_patch: z.object({
     budget_action: z.enum(['keep', 'set', 'clear']),
     budget_kind: z.enum(['hard_max', 'hard_min', 'target', 'preferred_range', 'target_with_hard_max']).nullable()
-      .describe('归约后的预算性质；另加目标金额但原硬上限仍有效时使用 target_with_hard_max。只有明确取消才移除旧边界。'),
-    budget_value_1: numeric.describe('上限、下限、目标或期望区间低端；纯上限和下限均指用户明确要求的边界。'),
+      .describe('首次给出单一预算且不带模糊词，如“预算 12000”，填 hard_max；带“左右/大概/上下/差不多”等模糊词，如“9000 左右”，填 target。已有预算仅改金额时 budget_preserves_existing_nature 填 true，沿用原性质。明确要求硬下限填 hard_min，期望区间填 preferred_range，目标加硬上限填 target_with_hard_max。保留未撤销的旧边界。'),
+    budget_value_1: numeric.describe('以元填写硬上限、明确要求的硬下限、目标金额或期望区间低端。首次设定的无模糊词单一预算填作上限。'),
     budget_value_2: numeric.describe('期望区间高端或目标加硬上限中的上限。双硬边界时 budget_kind=hard_max，值1为上限，值2为明确下限。'),
-    budget_preserves_existing_nature: z.boolean().describe('只替换一个金额（如“预算改12000”）而保留之前的预算性质时填 true。'),
+    budget_preserves_existing_nature: z.boolean().describe('已有预算，本轮只替换金额（如“预算改12000”）时填 true，沿用原预算性质。首次设定或明确改性质（如“改为最高12000”）填 false。'),
     games_action: z.enum(['keep', 'merge', 'replace', 'clear']),
     games: z.array(z.object({
       raw_game_name: z.string().min(1),
