@@ -30,6 +30,7 @@
 | --- | --- | --- | --- |
 | 应用框架 | `next` / `react` / `react-dom` | Next.js 15（App Router）+ React 19 | 页面路由、侧边浮窗前端、服务端 Route Handlers（`src/app/api/**`） |
 | 类型与校验 | `typescript` / `zod` | TS 5.x / Zod 3.x | 强类型接口、API 入参校验、Tool 入参校验、OpenAI Structured Outputs Schema |
+| 游戏名读音核对 | `tiny-pinyin` | 1.x | 服务端用普通话拼音核对模式 1 提出的游戏映射，识别同音错字和拼音缩写 |
 | 模型 SDK | `openai` | OpenAI Node SDK 官方最新稳定版 | 仅服务端调用 OpenAI API，支持 Structured Outputs、Function Calling 与 `AbortSignal` |
 | 服务端隔离 | `server-only` | latest | 置于 `src/lib/openai.ts`、`src/agent/*`、`src/tools/*` 顶部，防止误导入客户端构建 |
 | 样式与图标 | `tailwindcss` / `lucide-react` | Tailwind v4（或 v3） / lucide-react | 侧边浮窗、3 卡网格、4 列对比表样式与轻量图标（收起、重开、重试、勾选） |
@@ -1358,6 +1359,7 @@ export type ParsedTurnOutput = z.infer<typeof ParsedTurnSchema>;
 4. **同义改写保护**：若规范化结果与原 `EffectiveRequirements` 相等（如“一万以内”改说“最高 10000 元”），**不递增修订号、不清空当前批与展示记录**。
 5. **待确认项（`pending_confirmations`）由程序维护**：`requirement-reducer.ts` 确定性写入/消除 `missing_game`、`unsupported_tier`、`experience_scope`、`requirement_conflict`、`game_necessity_ambiguity`；`qualification.ts` 在“有合格款但无 `price_min_cny <= target_cny` 且未确认超目标预算”时写入 `over_target_budget`。
 6. 本轮给出纯非游戏选购用途时，将原话写入 `EffectiveRequirements.unsupported_non_gaming_use_raw`，无需生成 `missing_game`。本轮没有新用途原话，且补丁中 `games` 非空或用户明确要求修改条件（`modify_requirements`）时，清除旧标记并按更新后的需求处理。未改条件的咨询保留原标记。
+7. 游戏名保留用户原话。手游或手机版直接归为范围外。明确名称或已知简称可以补全模型漏填的编号。对其余写法，只核对模型提出的那款游戏。可核对的证据包括完整读音相同、拼音缩写、保留首尾的中文简称及接近的英文拼写。缺乏关联时编号留空。游戏编号与是否必玩分别归约，单说“偶尔玩”仍需确认可否放弃。
 
 ### 4.3 模式 2：行动决策（`src/agent/mode2-decide.ts`）
 

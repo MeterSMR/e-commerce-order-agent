@@ -41,9 +41,9 @@ export const ParsedTurnSchema = z.object({
     budget_preserves_existing_nature: z.boolean().describe('已有预算，本轮只替换金额（如“预算改12000”）时填 true，沿用原预算性质。首次设定或明确改性质（如“改为最高12000”）填 false。'),
     games_action: z.enum(['keep', 'merge', 'replace', 'clear']).describe('从纯非游戏用途明确改按游戏选购但未点名游戏时，填 replace 并传空 games；仅修改预算等其他条件时沿用原游戏。'),
     games: z.array(z.object({
-      raw_game_name: z.string().min(1).describe('用户提到的具体游戏名；只说“玩游戏”不创建游戏条目。'),
-      mapped_game_id: gameId.nullable(),
-      necessity: z.enum(['required', 'optional', 'ambiguous']),
+      raw_game_name: z.string().min(1).describe('摘录用户原话中的具体游戏名，保留简称、错字及手游/手机版限定。只说“玩游戏”不创建游戏条目。'),
+      mapped_game_id: gameId.nullable().describe('根据上下文把常见口语简称、缩写及明显错别字映射到对应的 PC 游戏。英雄联盟（如 lol）填 GAME-01，无畏契约（如瓦）填 GAME-02，原神（如元神）填 GAME-03，黑神话：悟空（如黑猴、黑悟空）填 GAME-04。无法确认、明确范围外的游戏（如赛博朋克 2077、永劫无间、CSGO）及手游/手机版（如英雄联盟手游）一律填 null。'),
+      necessity: z.enum(['required', 'optional', 'ambiguous']).describe('仅说偶尔玩、未说明能否放弃时填 ambiguous。明确表示可以放弃或能兼顾更好时填 optional。'),
       requested_tier_raw: z.string().nullable().describe('用户明确指定档位才填原话，没指定时为 null。'),
       mapped_tier_id: tierId.nullable().describe('仅对应本人要求的档位，不替换为较低档位。原神最低档映射为 support。'),
     }).strict()),

@@ -1,4 +1,5 @@
 import 'server-only';
+import pinyin from 'tiny-pinyin';
 import type {
   BudgetConstraint, EffectiveRequirements, GameRequirement, GameTierId, HardwareConstraints,
   PendingConfirmation, PendingConfirmationType, SessionState, SoftPreference, SupportedGameId,
@@ -17,20 +18,44 @@ const scopes: Record<SupportedGameId, {name: string; tiers: GameTierId[]; aliase
   'GAME-01': {name: '英雄联盟', tiers: ['min', 'rec'], aliases: ['英雄联盟', 'lol', 'league of legends', '撸啊撸']},
   'GAME-02': {name: '无畏契约', tiers: ['min', 'rec', 'high'], aliases: ['无畏契约', '瓦罗兰特', 'valorant', '瓦']},
   'GAME-03': {name: '原神', tiers: ['support', 'rec'], aliases: ['原神', 'genshin', 'genshin impact']},
-  'GAME-04': {name: '黑神话：悟空', tiers: ['min'], aliases: ['黑神话：悟空', '黑神话悟空', '黑神话', 'black myth: wukong', '悟空']},
+  'GAME-04': {name: '黑神话：悟空', tiers: ['min'], aliases: ['黑神话：悟空', '黑神话悟空', '黑神话', 'black myth: wukong', '悟空', '黑猴']},
 };
 const tierNames: Record<GameTierId, string> = {min: '最低配置', support: '支持配置', rec: '推荐配置', high: '高等配置'};
 const normalizeName = (name: string) => name.normalize('NFKC').trim().toLowerCase();
 const gameKey = (game: GameRequirement) => game.game_id ?? normalizeName(game.raw_game_name);
 
+const compactTitle = (name: string) => normalizeName(name).replace(/[\s:《》“”"]/gu, '');
+
+// Only corroborate the parser's proposed game. Never pick the closest game from the catalog.
+function corroboratesTitle(name: string, alias: string): boolean {
+  if (/^[a-z]{5,}$/.test(alias) && /^[a-z]+$/.test(name)) {
+    if (name.length !== alias.length) return name.length >= Math.max(4, alias.length / 2) && alias.startsWith(name);
+    return [...name].filter((letter, i) => letter !== alias[i]).length <= 1;
+  }
+  if (!/^\p{Script=Han}{2,}$/u.test(alias)) return false;
+  // Keep both ends when shortening a title (黑神话悟空 → 黑悟空).
+  if (name.length >= 3 && name.length < alias.length && name[0] === alias[0] && alias.endsWith(name.slice(1))) return true;
+  if (!pinyin.isSupported()) return false;
+  const pronunciation = pinyin.convertToPinyin(alias, ' ', true);
+  if (/^[a-z]+$/.test(name)) {
+    const syllables = pronunciation.split(' ');
+    return name === syllables.join('') || (syllables.length >= 3 && name === syllables.map(s => s[0]).join(''));
+  }
+  return name.length === alias.length && /^\p{Script=Han}+$/u.test(name) &&
+    pinyin.convertToPinyin(name, ' ', true) === pronunciation;
+}
+
 function gameId(patch: Patch['games'][number]) {
-  const name = normalizeName(patch.raw_game_name).replace(/[《》“”"]/g, '').trim();
-  if (/手游|手机版|wild rift|mobile/.test(name)) return null;
-  const tokens = [name, ...name.split(/\s+/)];
-  const known = (Object.keys(scopes) as SupportedGameId[]).find(id =>
-    scopes[id].aliases.some(alias => tokens.includes(normalizeName(alias))));
-  // A plausible model-generated ID is not proof that an unknown game is in scope.
-  return known ?? null;
+  const raw = normalizeName(patch.raw_game_name);
+  if (/手游|手机版|wild-?rift|mobile/.test(raw.replace(/\s+/g, ''))) return null;
+  // Ignore a separate email address but keep extra title words that can identify a different game.
+  const name = compactTitle(raw.replace(/(?:^|\s)[\w.+%-]+@[\w.-]+\.[a-z]+(?=\s|$)/g, ' '));
+  const exact = (Object.keys(scopes) as SupportedGameId[]).find(id =>
+    scopes[id].aliases.some(alias => compactTitle(alias) === name));
+  if (exact) return exact;
+  const proposed = patch.mapped_game_id;
+  if (!proposed || !scopes[proposed]) return null;
+  return scopes[proposed].aliases.some(alias => corroboratesTitle(name, compactTitle(alias))) ? proposed : null;
 }
 
 function resolveTier(game: GameRequirement, requested: string | null, mapped: GameTierId | null): GameRequirement {

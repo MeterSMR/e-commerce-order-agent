@@ -260,6 +260,29 @@ describe('入口分流、受控查询与确认', () => {
     expect(d.traceEnd()).toMatchObject({result_code:'R03', clarification_used_after:1, tool_call_count:0});
   });
 
+  it('C095 归约 lol、瓦和黑猴，只追问黑神话是否必玩，保留预算和内存条件', async () => {
+    const d = new Driver();
+    const parsed = shopping({games:[
+      {...league, raw_game_name:'lol'},
+      {...league, raw_game_name:'瓦', mapped_game_id:'GAME-02'},
+      {...league, raw_game_name:'黑猴', mapped_game_id:'GAME-04', necessity:'ambiguous'},
+    ]});
+    const question = '《黑神话：悟空》也必须能玩吗？';
+    const result = await d.message('预算 1w 封顶，打 lol 和瓦，偶尔刷刷黑猴，内存 16g 起步', parse(parsed),
+      decide(ask('game_necessity_ambiguity', question)));
+    const requirements = {budget:{kind:'hard_max', max_cny:10000}, hardware:{min_ram_gb:16}, games:[
+      {game_id:'GAME-01', necessity:'required'}, {game_id:'GAME-02', necessity:'required'},
+      {game_id:'GAME-04', raw_game_name:'黑猴', necessity:'ambiguous', resolved_tier_id:'min'},
+    ]};
+    expect(d.state.requirements).toMatchObject(requirements);
+    const pending = [{id:'game_necessity_ambiguity:GAME-04', type:'game_necessity_ambiguity', blocking_r01:true}];
+    expect(d.state.pending_confirmations).toMatchObject(pending);
+    expect(d.calls.at(-1)!.context).toMatchObject({expected_reply:'clarification', requirements, pending_confirmations:pending});
+    expect(result).toMatchObject({response_kind:'clarification', assistant_text:question, recommendation_batch:null, execution_error:null});
+    expect(d.traceEnd()).toMatchObject({result_code:'R03', clarification_used_after:1, tool_call_count:0,
+      shown_sku_ids:[], action_trace:['mode1_parse','ask_clarification']});
+  });
+
   it('H05 / B01 私改需求、未查先推、查询与提交混用均被拦截', async () => {
     const d = new Driver();
     const bad = submit({reply_kind: 'recommendation', card_copies: copies(['ZOL-2122122']), budget: 26000});

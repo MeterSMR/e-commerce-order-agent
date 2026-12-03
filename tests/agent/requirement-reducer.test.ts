@@ -56,6 +56,31 @@ it('retains a specified tier when changing only necessity and protects explicit 
   expect(s.requirements.games[2]?.resolved_tier_id).toBe('min');
 });
 
+it.each([
+  ['黑猴', null, 'GAME-04', 'min'],
+  ['黑悟空', 'GAME-04', 'GAME-04', 'min'],
+  ['元神', 'GAME-03', 'GAME-03', 'support'],
+  ['元神', null, null, null],
+  ['Valerant', 'GAME-02', 'GAME-02', 'min'],
+  ['瓦洛兰特', 'GAME-02', 'GAME-02', 'min'],
+  ['yxlm', 'GAME-01', 'GAME-01', 'min'],
+  ['英雄联盟', 'GAME-02', 'GAME-01', 'min'],
+  ['Apex Legends', 'GAME-01', null, null],
+  ['LOL Manager', 'GAME-01', null, null],
+  ['战神', 'GAME-03', null, null],
+  ['瓦尔海姆', 'GAME-02', null, null],
+  ['黑神话：钟馗', 'GAME-04', null, null],
+  ['英雄联盟手游', 'GAME-01', null, null],
+  ['LoL Wild Rift', 'GAME-01', null, null],
+] as const)('C095 模式 1 将“%s”映射到 %s 时，按原名证据归约为 %s', (raw, mapped, gameId, tier) => {
+  const session = freshSession('game-name');
+  reduce(session, parseTurn(['shopping_requirement'], {games_action:'merge', games:[
+    {...league, raw_game_name:raw, mapped_game_id:mapped},
+  ]}));
+  expect(session.requirements.games).toMatchObject([{raw_game_name:raw, game_id:gameId,
+    necessity:'required', resolved_tier_id:tier, tier_supported:gameId !== null}]);
+});
+
 it('keeps explicit hard floors through a budget edit and blocks contradictory bounds until resolved', () => {
   const s = freshSession('demo');
   reduce(s, shopping({budget_value_2:12000}));
