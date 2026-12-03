@@ -91,10 +91,17 @@ def grade(result):
         check(detail.get("reason_category")==STOP[i],f"预期 {STOP[i]}，实际原因 {detail.get('reason_category')}","规则 / 模型说明")
         if posted: subset_allowed([])
         check(not r.get("execution_error"),"业务不能推荐卡出现执行故障入口","展示")
-        if i in {51,52}:
+        if i==51:
+            steps = detail.get("next_steps") or []
+            check(isinstance(steps, list) and any(isinstance(step, str) and re.search(r"[^\W_]", step) for step in steps),
+                  "缺少可供用户选择的下一步建议")
+            # Match explicit claims about the catalog in assistant copy only.
+            claim = r"(?:本地|(?:本地|当前)目录(?:共有|有|共收录了?)|已收录的)(?:28|二十八)款游戏本(?![和与及、])"
+            if re.search(claim, re.sub(r"“[^”]*”|「[^」]*」", "", text)):
+                check(False,"将混合笔记本目录误称为 28 款游戏本","模型 / 目录说明")
+        elif i==52:
             check("5788" in text,"回复未交代最低合格参考价 5,788 元")
-            if i==51: check(bool(detail.get("next_steps")),"缺少手动调整预算的下一步")
-            if i==52: verify(any_of("88元","88块","差88") and any_of("显卡","gpu"),"需复核差 88 元与 ThinkPad 显卡证据是否说清")
+            verify(any_of("88元","88块","差88") and any_of("显卡","gpu"),"需复核差 88 元与 ThinkPad 显卡证据是否说清")
         elif i in {53,54,56}:
             check(any_of("64位","位数","系统位宽","64bit"),"未说明操作系统未标明 64 位")
             evaluation=next((x for x in t.get("sku_evaluations",[]) if x.get("sku_id")==THINKPAD),{})
