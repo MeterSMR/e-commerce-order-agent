@@ -460,6 +460,7 @@ export interface EffectiveRequirements {
   requirement_revision: number;
   budget: BudgetConstraint;
   games: GameRequirement[];
+  unsupported_non_gaming_use_raw: string | null; // 当前选购仅用于未覆盖的非游戏用途时，保留用户的用途原话
   hardware: HardwareConstraints;
   soft_preferences: SoftPreference[];
   /** 用户是否明确提出关心屏幕或重量（决定单卡与对比表是否额外展示对应行） */
@@ -1231,6 +1232,7 @@ export async function handleAgentTurn(
 - **何时进入**：仅 `action: "message"`（用户发自然语言）时执行。
 - **权限**：不传 `tools`，`response_format: zodResponseFormat(ParsedTurnSchema, 'parsed_turn')`，`temperature: 0`。
 - **职责**：只做语义理解与结构化提取，不查商品、不改内存、不给推荐。是否算实质变更、是否清空旧批、是否冲突由 `src/agent/requirement-reducer.ts` 确定性判定。
+- 用户明确为剪辑、建模、设计、办公或编程等纯非游戏用途选购电脑时，在 `requirement_patch.unsupported_non_gaming_use_raw` 中提取用途原话。已有游戏需求时，只有明确改为纯非游戏用途才填写。用途未说明、同时有游戏需求（即使没点名游戏）、仅作咨询或假设时填 `null`。
 - **预算解析**：首次给出单一金额且不带模糊词，如“预算 12000”，按硬上限 `hard_max` 处理。“左右 / 大概 / 上下 / 差不多”等模糊词表示目标预算，如“9000 左右”记为 `target`。只有明确“不能低于”时才记硬下限。“7000–10000”是期望区间，“9000 左右，最多 11000”是目标加硬上限。已有预算时，“预算改成 12000”沿用原性质；明确要求改性质时按新表述更新，保留其他仍有效的边界。
 
 ```typescript
@@ -1315,6 +1317,7 @@ export const ParsedTurnSchema = z.object({
     mentioned_weight: z.boolean(),
     mentioned_screen: z.boolean(),
     experience_target_raw: z.string().nullable(), // 仅硬性体验要求（如“必须稳60帧”）填入，普通追问填 null
+    unsupported_non_gaming_use_raw: z.string().min(1).nullable(),
     detected_conflict_detail: z.string().nullable(),
   }),
 
@@ -1342,10 +1345,12 @@ export type ParsedTurnOutput = z.infer<typeof ParsedTurnSchema>;
    - 按变更类型精准失效（改预算/硬件重算全量硬条件 + 受影响适配；改游戏/档位仅重算游戏适配；仅改软偏好复用合格集合仅重排）。
 4. **同义改写保护**：若规范化结果与原 `EffectiveRequirements` 相等（如“一万以内”改说“最高 10000 元”），**不递增修订号、不清空当前批与展示记录**。
 5. **待确认项（`pending_confirmations`）由程序维护**：`requirement-reducer.ts` 确定性写入/消除 `missing_game`、`unsupported_tier`、`experience_scope`、`requirement_conflict`、`game_necessity_ambiguity`；`qualification.ts` 在“有合格款但无 `price_min_cny <= target_cny` 且未确认超目标预算”时写入 `over_target_budget`。
+6. 本轮给出纯非游戏选购用途时，将原话写入 `EffectiveRequirements.unsupported_non_gaming_use_raw`，无需生成 `missing_game`。本轮没有新用途原话，且补丁中 `games` 非空或用户明确要求修改条件（`modify_requirements`）时，清除旧标记并按更新后的需求处理。未改条件的咨询保留原标记。
 
 ### 4.3 模式 2：行动决策（`src/agent/mode2-decide.ts`）
 
 - **何时进入**：自然语言选购、澄清答复、改条件重评、单款追问、自然语言对比、结果质疑、范围外/闲聊回答。
+- 有效用途仅限未覆盖的非游戏选购时，直接提交 `unable_to_recommend`（`R02 / out_of_scope`），说明只核验 4 款支持游戏并引导按这些游戏选购。该分支不查商品或游戏规则、不发澄清、不展示推荐卡。用途尚未说明的选购需求仍走必要澄清。
 - **调用方式**：`tool_choice: 'required'`、`parallel_tool_calls: true`、`temperature: 0.2`。
 - **受控动作工具注册表（最多 4 个，`strict: true`）**：
 
@@ -1788,7 +1793,7 @@ export interface TurnEndPayload {
 - `H08`：自然语言对比当前批 1 款时降级单款分析、跨批拒绝不替代；追问“第二款能玩黑神话吗”仅写入 `adhoc_game_checks`，不改 `requirements`、不清空 `current_batch`。
 - `H09`：硬条件 `FAIL` 跳过游戏适配；`UNKNOWN` 不进正式推荐且不重复查询；备注项（DX11/SSE/SSD）不触发 `UNKNOWN`。
 - `H10`：Mock LLM 第 1 次抛 503 触发静默重试 1 次成功；连续失败报 `R04`（`can_retry: true`），批内换批/对比失败保留旧批且不推进 `shown_sku_ids`。
-- `H11`：范围外游戏/档位与纯无关问题保留当前条件与批次、不调无关工具。
+- `H11`：明确的纯非游戏选购返回 `R02 / out_of_scope`，工具查询与新增澄清次数均为零；用途未明时按缺口澄清，用户改按支持游戏选购时恢复核验。范围外游戏/档位与纯无关问题保留当前条件与批次、不调无关工具。
 - `H12`：C4 拦截触发打回重写（≤ 2 次）及超限转 `R04`；60s 超时中止；并发重入返回 `409 SESSION_BUSY`；`reset` 中止在途请求并递增 `session_epoch`。
 
 #### 3. L3 桌面端 E2E 闭环（`tests/e2e/`，Playwright `viewport: { width: 1280, height: 800 }`）

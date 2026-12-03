@@ -7,7 +7,7 @@ export function freshSession(sessionId: string, epoch = 1): SessionState {
   return {
     session_id: sessionId, session_epoch: epoch, task_ended: false, created_at: now, last_active_at: now,
     requirements: {
-      requirement_revision: 0, budget: { kind: 'none' }, games: [],
+      requirement_revision: 0, budget: { kind: 'none' }, games: [], unsupported_non_gaming_use_raw: null,
       hardware: { min_ram_gb: null, min_storage_gb: null, max_weight_kg: null, min_refresh_hz: null,
         screen_size_min_in: null, screen_size_max_in: null, os_family: null },
       soft_preferences: [], mentioned_attributes: { weight: false, screen: false }, experience_target: null,

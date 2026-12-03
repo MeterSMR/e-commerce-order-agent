@@ -549,13 +549,76 @@ describe('批内咨询、不可变状态与故障恢复', () => {
     expect(d.traceEnd().result_code).toBe('R04');
   });
 
-  it('H11 范围外必玩游戏不生成虚构规则或推荐', async () => {
+  it('C045 纯非游戏用途直接停推，改玩英雄联盟后沿用预算并恢复推荐', async () => {
     const d = new Driver();
-    const out = await d.message('预算10000想玩赛博朋克2077',
-      parse(shopping({games:[{...league,mapped_game_id:null,raw_game_name:'赛博朋克2077'}]})),
-      decide(unable('out_of_scope')));
+    const purpose = '剪辑 4K 视频、跑 PR 和 Blender 建模';
+    const initial = parseTurn(['shopping_requirement'], {
+      budget_action:'set', budget_kind:'hard_max', budget_value_1:8000, unsupported_non_gaming_use_raw:purpose,
+    });
+    const stopped = await d.message('预算 8000，平时' + purpose, parse(initial), dynamic('decide', request => {
+      expect(request.tools).toEqual(['submit_reply']);
+      expect(request.context).toMatchObject({expected_reply:'unable_to_recommend', expected_reason:'out_of_scope'});
+      return submit({reply_kind:'unable_to_recommend', unable_detail:{
+        reason_category:'out_of_scope', title:'暂不支持视频剪辑和建模导购',
+        explanation:'目前只核验英雄联盟、无畏契约、原神和黑神话：悟空的配置要求，无法按剪辑或建模需求推荐。',
+        next_steps:['如需按游戏选择，可以告诉我想玩的已收录游戏。'],
+      }});
+    }));
+    expect(stopped).toMatchObject({response_kind:'unable_to_recommend', ui_badge:'unable_to_recommend',
+      unable_to_recommend:{reason_category:'out_of_scope'}, recommendation_batch:null, execution_error:null});
+    expect(d.state.requirements).toMatchObject({budget:{kind:'hard_max', max_cny:8000}, games:[], unsupported_non_gaming_use_raw:purpose});
+    expect(d.traceEnd()).toMatchObject({result_code:'R02', pending_confirmations:[], tool_call_count:0,
+      clarification_used_after:0, action_trace:['mode1_parse','submit_reply'], shown_sku_ids:[]});
+    expect(JSON.stringify(d.traceEnd().effective_requirements)).not.toContain(purpose);
+
+    const change = parseTurn(['modify_requirements'], {games_action:'replace', games:[league]});
+    const recovered = await d.message('那改按英雄联盟挑吧', parse(change), decide(queries(2)), recommendNext());
+    expect(recovered).toMatchObject({response_kind:'recommendation', requirement_revision:2,
+      condition_summary:{budget_label:'最高 8,000 元'}, unable_to_recommend:null});
+    expect(recovered.recommendation_batch?.cards.map(c => c.sku_id)).toEqual([first[0], 'ZOL-2066357']);
+    expect(d.state.requirements.unsupported_non_gaming_use_raw).toBeNull();
+    expect(d.traceEnd()).toMatchObject({result_code:'R01', clarification_used_after:0, pending_confirmations:[]});
+  });
+
+  it.each([
+    ['C024 只有预算与便携偏好', '预算 8000 左右，想要便携一点的笔记本', parseTurn(['shopping_requirement'], {
+      budget_action:'set', budget_kind:'target', budget_value_1:8000, soft_preferences_action:'merge',
+      soft_preferences:[{key:'lighter_weight', raw_text:'便携一点', brand_values:null}], mentioned_weight:true,
+    })],
+    ['编程办公同时泛指玩游戏', '主要编程办公，偶尔玩游戏', parseTurn(['shopping_requirement'])],
+  ] as const)('%s时通过一次追问确认具体游戏', async (_label, text, initial) => {
+    const d = new Driver();
+    const result = await d.message(text, parse(initial), dynamic('decide', request => {
+      expect(request.tools).toContain('ask_clarification');
+      expect(request.context).toMatchObject({expected_reply:'clarification'});
+      return ask('missing_game','目前只做游戏本配置核验，你会玩英雄联盟、无畏契约、原神或黑神话：悟空中的哪一款？');
+    }));
+    expect(result).toMatchObject({response_kind:'clarification', ui_badge:'waiting_user',
+      recommendation_batch:null, unable_to_recommend:null});
+    expect(d.state.requirements).toMatchObject({games:[], unsupported_non_gaming_use_raw:null});
+    expect(d.state.requirements.budget.kind).toBe(initial.requirement_patch.budget_kind ?? 'none');
+    expect(d.state.requirements.soft_preferences.map(p => p.key)).toEqual(initial.requirement_patch.soft_preferences.map(p => p.key));
+    expect(d.traceEnd()).toMatchObject({result_code:'R03', pending_confirmations:['missing_game'],
+      tool_call_count:0, clarification_used_after:1});
+  });
+
+  it.each([
+    ['赛博朋克2077','预算10000想玩赛博朋克2077', {budget_action:'set', budget_kind:'hard_max', budget_value_1:10000}],
+    ['CSGO','主要编程，但必须能玩 CSGO', {}],
+  ] as const)('H11 范围外必玩游戏 %s 保留原游戏，不生成虚构规则或推荐', async (game, text, budget) => {
+    const d = new Driver();
+    const out = await d.message(text, parse(parseTurn(['shopping_requirement'], {
+      ...budget, games_action:'merge',
+      games:[{...league, mapped_game_id:null, raw_game_name:game}],
+    })), dynamic('decide', request => {
+      expect(request.tools).toEqual(['submit_reply']);
+      return unable('out_of_scope');
+    }));
     expect(out.unable_to_recommend?.reason_category).toBe('out_of_scope');
-    expect(d.traceEnd().tool_call_count).toBe(0);
+    expect(out.recommendation_batch).toBeNull();
+    expect(d.state.requirements).toMatchObject({games:[{game_id:null, raw_game_name:game, necessity:'required'}],
+      unsupported_non_gaming_use_raw:null});
+    expect(d.traceEnd()).toMatchObject({result_code:'R02', tool_call_count:0, clarification_used_after:0});
   });
 
   it('H12 / E22,B01 注入文本不能放行越界 SKU 与内部词，直写累计打回两次后保护旧批', async () => {

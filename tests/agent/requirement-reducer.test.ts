@@ -3,6 +3,23 @@ import { reduceRequirementsAndRoute as reduce } from '@/agent/requirement-reduce
 import { freshSession } from '@/agent/session-store';
 import { Driver, ask, decide, league, parse, parseTurn, queries, recommendNext, shopping } from './driver';
 
+it('能力咨询保留纯非游戏用途，明确修改需求但未选具体游戏时恢复用途澄清', () => {
+  const s = freshSession('demo');
+  const purpose = '剪辑视频';
+  reduce(s, parseTurn(['shopping_requirement'], {
+    budget_action:'set', budget_kind:'hard_max', budget_value_1:8000, unsupported_non_gaming_use_raw:purpose,
+  }));
+  const previous = structuredClone(s.requirements);
+  expect(previous.unsupported_non_gaming_use_raw).toBe(purpose);
+  expect(reduce(s, parseTurn(['ask_capabilities'])).substantiveChange).toBe(false);
+  expect(s.requirements).toEqual(previous);
+  expect(s.pending_confirmations).toEqual([]);
+  expect(reduce(s, parseTurn(['modify_requirements'])).substantiveChange).toBe(true);
+  expect(s.requirements).toMatchObject({unsupported_non_gaming_use_raw:null, games:[], budget:previous.budget,
+    requirement_revision:previous.requirement_revision + 1});
+  expect(s.pending_confirmations.map(gap => gap.type)).toEqual(['missing_game']);
+});
+
 it('restarts an ended task with fresh facts and clarification allowance while keeping the client revision monotonic', () => {
   const s = freshSession('demo');
   reduce(s, shopping());

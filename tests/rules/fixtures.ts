@@ -20,6 +20,7 @@ export function needs(budget: BudgetConstraint = max(10000), game: SupportedGame
       resolved_tier_id: info.default_tier_id, used_default_tier: true, default_tier_explanation: info.default_tier_note, tier_supported: true }],
     hardware: { min_ram_gb: null, min_storage_gb: null, max_weight_kg: null, min_refresh_hz: null,
       screen_size_min_in: null, screen_size_max_in: null, os_family: null },
-    soft_preferences: [], mentioned_attributes: { weight: false, screen: false }, experience_target: null, last_change_summary: null,
+    soft_preferences: [], mentioned_attributes: { weight: false, screen: false }, experience_target: null,
+    unsupported_non_gaming_use_raw: null, last_change_summary: null,
   };
 }

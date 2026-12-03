@@ -145,6 +145,7 @@ function comparable(req: EffectiveRequirements) {
     budget: req.budget, hardware: req.hardware,
     games: req.games.map(g => [gameKey(g), g.necessity, g.resolved_tier_id,
       g.tier_supported ? null : g.requested_tier_raw]).sort((a,b) => String(a[0]).localeCompare(String(b[0]))),
+    unsupported_non_gaming_use_raw: req.unsupported_non_gaming_use_raw ?? null,
     soft_preferences: req.soft_preferences.map(p => [p.key, p.priority, p.brand_values ?? []]),
     mentioned_attributes: req.mentioned_attributes, experience_target: req.experience_target,
   };
@@ -166,7 +167,9 @@ function collectGaps(req: EffectiveRequirements, conflict: string | null) {
   function add(type: PendingConfirmationType, summary: string, suffix = '', metadata?: PendingConfirmation['metadata']) {
     gaps.push({id: type + suffix, type, summary, blocking_r01: true, ...(metadata ? {metadata} : {})});
   }
-  if (!req.games.some(g => g.necessity !== 'optional')) add('missing_game', '需要确认必玩游戏，支持英雄联盟、无畏契约、原神、黑神话：悟空。');
+  if (!req.unsupported_non_gaming_use_raw && !req.games.some(g => g.necessity !== 'optional')) {
+    add('missing_game', '需要确认必玩游戏，支持英雄联盟、无畏契约、原神、黑神话：悟空。');
+  }
   for (const game of req.games) {
     if (game.necessity === 'ambiguous') add('game_necessity_ambiguity', `请确认${game.raw_game_name}是否必玩。`, ':' + gameKey(game), {game_name: game.raw_game_name});
     if (game.necessity === 'required' && game.game_id && !game.tier_supported) {
@@ -183,7 +186,7 @@ function collectGaps(req: EffectiveRequirements, conflict: string | null) {
 
 const fieldLabels: Record<keyof ReturnType<typeof comparable>, string> = {
   budget: '预算', hardware: '硬件条件', games: '游戏或配置档位', soft_preferences: '选购偏好',
-  mentioned_attributes: '关注的配置项', experience_target: '体验要求',
+  mentioned_attributes: '关注的配置项', experience_target: '体验要求', unsupported_non_gaming_use_raw: '选购用途',
 };
 
 export function reduceRequirementsAndRoute(session: SessionState, parsed: ParsedTurnOutput): Reduction {
@@ -212,6 +215,14 @@ export function reduceRequirementsAndRoute(session: SessionState, parsed: Parsed
     next.budget = {...next.budget, accepted_over_target: confirm.accept_over_target_budget};
   }
   next.games = applyGames(prev.games, p, confirm);
+  const nonGamingUse = p.unsupported_non_gaming_use_raw?.trim();
+  if (nonGamingUse && !p.games.length) {
+    next.unsupported_non_gaming_use_raw = nonGamingUse;
+    next.games = [];
+    next.experience_target = null;
+  } else if (next.games.length || intents.includes('modify_requirements') || p.games_action === 'replace') {
+    next.unsupported_non_gaming_use_raw = null;
+  }
   next.hardware = applyHardware(prev.hardware, p.hardware_patch);
   next.soft_preferences = applyPreferences(prev.soft_preferences, p);
   next.mentioned_attributes = {
@@ -221,7 +232,7 @@ export function reduceRequirementsAndRoute(session: SessionState, parsed: Parsed
       || next.hardware.screen_size_min_in !== null || next.soft_preferences.some(pref => ['higher_refresh','larger_screen','smaller_screen'].includes(pref.key))
       || (prev.mentioned_attributes.screen && !p.hardware_patch.clear_screen_size && !p.hardware_patch.clear_refresh_hz && p.soft_preferences_action !== 'clear'),
   };
-  if (p.experience_target_raw && p.experience_target_raw !== prev.experience_target?.raw_text) {
+  if (!next.unsupported_non_gaming_use_raw && p.experience_target_raw && p.experience_target_raw !== prev.experience_target?.raw_text) {
     next.experience_target = {raw_text: p.experience_target_raw, accepted_verifiable_scope: false};
   }
   if (next.experience_target && confirm.accept_verifiable_experience_scope !== null &&
@@ -233,11 +244,11 @@ export function reduceRequirementsAndRoute(session: SessionState, parsed: Parsed
   const changedFields = keys.filter(k => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
   const conflict = rangeConflict(next) ?? p.detected_conflict_detail;
   const oldConflict = session.pending_confirmations.find(g => g.type === 'requirement_conflict');
-  const addressesConditions = changedFields.some(field => ['budget', 'hardware', 'games', 'experience_target'].includes(field));
+  const addressesConditions = changedFields.some(field => ['budget', 'hardware', 'games', 'experience_target', 'unsupported_non_gaming_use_raw'].includes(field));
   const conflictDetail = conflict ?? (!addressesConditions ? oldConflict?.summary : null) ?? null;
   const pending = collectGaps(next, conflictDetail);
   const gapChanged = conflictDetail !== (oldConflict?.summary ?? null);
-  const changesQualification = changedFields.some(field => ['budget', 'hardware', 'games'].includes(field));
+  const changesQualification = changedFields.some(field => ['budget', 'hardware', 'games', 'unsupported_non_gaming_use_raw'].includes(field));
   if (!changesQualification) pending.push(...session.pending_confirmations.filter(g => g.type === 'over_target_budget'));
   const substantiveChange = changedFields.length > 0 || gapChanged;
   if (!substantiveChange) {

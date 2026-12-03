@@ -47,16 +47,18 @@ function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
   const { session } = rt;
   const intent = classify(rt, parsed);
   const shopping = intent.kind === 'shopping';
+  const { games, unsupported_non_gaming_use_raw } = session.requirements;
+  const nonGamingOnly = shopping && games.length === 0 && Boolean(unsupported_non_gaming_use_raw);
   const needs = neededRules(rt, parsed, shopping, intent.ids);
   let unread = needs.filter(q => !isRead(rt, q));
-  if (shopping) refreshQualification(rt, unread, forceEval);
-  else updateAdhoc(rt, intent.ids, needs);
+  if (!shopping) updateAdhoc(rt, intent.ids, needs);
+  else if (!nonGamingOnly) refreshQualification(rt, unread, forceEval);
   const stats = ruleStats(session);
   const evaluated = session.catalog_loaded && session.evaluations_revision === session.requirements.requirement_revision &&
     Object.keys(session.evaluations).length === session.products.length;
   if (shopping && evaluated && !stats.hard_pass_count) unread = [];
   const pending = session.pending_confirmations.filter(g => g.blocking_r01);
-  const unsupported = shopping && session.requirements.games.some(g => g.necessity === 'required' && !g.game_id);
+  const unsupported = nonGamingOnly || (shopping && games.some(g => g.necessity === 'required' && !g.game_id));
   // Confirm an unavailable tier against the read-only source before presenting a fallback.
   const verifyTier = shopping && unread.some(q => session.requirements.games.some(g =>
     g.game_id === q.game_id && g.necessity === 'required' && !g.tier_supported));
@@ -101,10 +103,15 @@ function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
   if (expected === 'clarification' && (session.clarification_used < 3 || resumeGap)) allowed.push('ask_clarification');
   allowed.push('submit_reply');
   let hint = intent.hint;
-  if (resumeGap) {
+  if (nonGamingOnly) {
+    hint = '在说明中点明用户提出的具体用途和软件，解释无法据此评估机型。' + capabilities
+      + '在下一步建议中列出这四款游戏，引导用户主动选择需要核验的游戏。';
+  } else if (resumeGap) {
     const lastQuestion = session.history.findLast(turn => turn.role === 'assistant' && turn.outcome === 'R03')?.text;
     hint = `先在 answer_text 中简答用户问到的内容。问支持范围时列出游戏全名：${capabilities}问判断规则时，说明将电脑配置与游戏收录档位逐项核对，只能判断配置达标，无法验证实际画质和运行表现。`
       + `然后在 question 中只用一个问句接回上次的未决问题：${lastQuestion ?? resumeGap.summary}。本轮不扣额度，不要引入其他条件。`;
+  } else if (expected === 'clarification' && pending.some(g => g.type === 'missing_game')) {
+    hint = '如果用户同时提到生产力用途和玩游戏，先简要说明只能按游戏配置核验，再问一个问题确认必玩游戏。';
   }
   return { expected, reason, ids, missingProducts, hint, shopping, needs, unread, allowed, stats, resumeGap };
 }

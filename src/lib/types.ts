@@ -246,6 +246,8 @@ export interface EffectiveRequirements {
   requirement_revision: number;
   budget: BudgetConstraint;
   games: GameRequirement[];
+  /** 明确按纯非游戏用途选购时，记录用户对用途的表述。 */
+  unsupported_non_gaming_use_raw: string | null;
   hardware: HardwareConstraints;
   soft_preferences: SoftPreference[];
   /** 用户是否明确提出关心屏幕或重量（决定单卡与对比表是否额外展示对应行） */

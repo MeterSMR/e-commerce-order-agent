@@ -28,7 +28,8 @@ export function parseTurn(
         clear_refresh_hz: false, screen_size_min_in: null, screen_size_max_in: null,
         clear_screen_size: false, os_family: null, clear_os: false },
       soft_preferences_action: 'keep', soft_preferences: [], mentioned_weight: false,
-      mentioned_screen: false, experience_target_raw: null, detected_conflict_detail: null, ...patch,
+      mentioned_screen: false, experience_target_raw: null, unsupported_non_gaming_use_raw: null,
+      detected_conflict_detail: null, ...patch,
     }, ...extra,
   };
 }
