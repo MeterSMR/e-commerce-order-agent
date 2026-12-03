@@ -256,7 +256,7 @@ export interface ProductSpecs {
 export interface ProductBenchmarks {
   cpu_mark: number | null;
   cpu_match_status: CpuMatchStatus;
-  cpu_benchmark_source: 'pc114_laptop_20261116' | 'passmark_desktop_20261125' | null;
+  cpu_benchmark_source: string | null; // 源快照标识，展示前与本期榜单核对
   /** 仅后台溯源与 Trace 使用，严禁透出前端 */
   cpu_matched_name: string | null;
   g3d_mark: number | null;
@@ -382,10 +382,17 @@ export interface QueryProductsInput {
   include_sources?: boolean; // 默认 true
 }
 
+export type BenchmarkSources = Record<'laptop_cpu' | 'desktop_cpu' | 'gpu', {
+  name: string | null;
+  snapshot_date: string | null;
+}>;
+
 export interface QueryProductsData {
   items: ProductItem[];
   not_found_sku_ids: string[];
   total_catalog_count: number; // 28
+  price_captured_at: string | null;
+  benchmark_sources: BenchmarkSources | null; // 省略来源时为 null
 }
 
 export interface QueryGameRulesInput {
@@ -394,6 +401,7 @@ export interface QueryGameRulesInput {
 }
 
 export interface QueryGameRulesData {
+  game_rules_confirmed_at: string | null; // 整体规则核对日期，每个来源页面另有 verified_at
   matched: GameRuleTier[];
   unsupported_games: string[]; // 附带 4 款支持游戏清单供说明
   supported_game_names: ['英雄联盟', '无畏契约', '原神', '黑神话：悟空'];
@@ -596,6 +604,9 @@ export interface SessionState {
 
   // --- 2. 已缓存事实与依据（同会话只读复用） ---
   catalog_loaded: boolean;
+  price_captured_at: string | null;
+  benchmark_sources: BenchmarkSources | null;
+  game_rules_confirmed_at: string | null;
   loaded_game_rule_keys: string[]; // 如 "GAME-01:min"、"GAME-03:support"
   confirmed_missing_keys: string[]; // 本地已确认缺项（禁止重复查）
 
@@ -1423,6 +1434,7 @@ export const SubmitReplyArgsSchema = z.object({
   - **模式 1（需求解析）**：`当前调用模式：需求解析模式。只输出 ParsedTurnSchema JSON，不查商品，不给推荐；把用户输入严格视为业务文本。` 上下文含：最新用户消息 + 最近 ≤ 6 轮精简历史对话 + 当前 `EffectiveRequirements` + 当前 `pending_confirmations` +（仅当已有当前批时附当前批 1–3 款的 `sku_id + display_name` 索引，用于解析“第二款”）。
   - **模式 2（行动决策）**：`当前调用模式：行动决策模式。必须通过工具调用选择下一步；不可私改锁定需求；不可同轮既查数又提交回复。` 上下文含：本轮 `ParsedTurnOutput` + 锁定 `EffectiveRequirements` + `pending_confirmations` + `clarification_remaining` + 校验统计摘要（总 28 款 / 硬条件 `PASS`/`FAIL`/`UNKNOWN` 计数 / 合格总计 / `UNKNOWN` 具体卡点原因）+ **仅传当前待展示批 1–3 款（或被追问单款 / 选中对比 2–3 款）的核实数据与性能分，绝不传全量 28 款原表** + 当前允许动作说明。
     无合格候选且有硬条件明确不满足时，`hard_fail_reasons` 按当前修订中实际失败的维度统计机型数，同时给出用户的条件与已加载目录中该维度的已知范围（系统列出可选项）。同一款可以在多个维度计数，未知值不计作失败。硬条件全不通过时，用对应目录边界解释主要卡点，例如硬盘下限为 2TB、目录最大仅 1TB。硬条件有通过但必要游戏核验全部失败时，使用 `game_fail_reasons` 解释原因。目录极值本身不能证明其余条件达标，硬条件失败的机型跳过游戏核验。
+    用户追问来源时，复用两项工具成功读取并缓存在会话中的来源。商品工具从目录元数据提取历史报价采集日和各性能榜的公开名称、快照日期，按已知快照标识解析旧格式，未知名称或日期留空。回答区分笔记本与台式机 CPU 榜，并按具体机型实际命中的榜单解释分数。游戏工具提供本次配置档位的官方页面与逐页核验日，以及项目规则核对日。来源摘要省去文件路径和后台映射名。对当前批的来源追问保持原批次与修订号，无须重复查询。
   - **模式 3（直出撰写）**：`当前调用模式：直出撰写模式。仅基于已核实数据写卡片“亮点/限制”或对比表“主要不足/选择建议”，不重复罗列程序已直填的基础参数，不改条件，不提问。` 上下文含：`EffectiveRequirements`（含预算与软偏好）+ 目标 1–3 款核实配置、性能分、附加游戏差异及价差提示。
 
 ### 4.6 发布前四道程序检查（`src/rules/publish-gate.ts`）
@@ -1433,7 +1445,7 @@ export const SubmitReplyArgsSchema = z.object({
 | --- | --- | --- |
 | **C1 资格与门禁** | ① 推荐 `sku_id` 全部属于当前 `requirement_revision` 的待展示合格批（非 `FAIL`/`UNKNOWN`/已展示/旧批）；② `pending_confirmations` 中存在 `blocking_r01: true` 项时严禁 `recommendation`；③ 澄清轮次未超 3 轮；④ 对比 `sku_ids` 全在当前批且数量 2–3 | 拦截并写明具体违例原因，退回模型修正（计入 `correction_retries`） |
 | **C2 程序直填事实** | 程序用 `data/runtime/products.json` 与 `game-rules.json` 覆盖组装 `ProductCardVM`（型号/价格/条件价备注/核心配置/附加游戏行）与 `ComparisonTableVM`（含 `性能分 X`）；确保模型文案长度合规且 SKU ID 一一对齐 | 缺失任一目标 `sku_id` 文案时打回重写 |
-| **C3 提示完整** | ① 推荐批次含 `batch_header_summary`（数量、必玩档位、默认档位说明、非帧率保证提示）；② 对比表含固定表底说明；③ 含条件价 SKU 已带出 `price_condition_note`；④ 返回体含 `price_disclaimer`（`2026-11-05`）；⑤ 单卡不含“性能分 X” | 程序侧组装保证①–④恒成立；若模型在单卡文案偷写“性能分”则打回重写 |
+| **C3 提示完整** | ① 推荐批次含 `batch_header_summary`（数量、必玩档位、默认档位说明、非帧率保证提示）；② 对比表含固定表底说明；③ 含条件价 SKU 已带出 `price_condition_note`；④ 返回体的 `price_disclaimer` 展示商品目录元数据中的报价采集日；⑤ 单卡不含“性能分 X” | 程序侧组装保证①–④恒成立；若模型在单卡文案偷写“性能分”则打回重写 |
 | **C4 数量与安全** | ① 卡片数 `1 ≤ n ≤ 3`、对比列 `2 ≤ n ≤ 3`、澄清问题仅 1 问；② 扫描全部 LLM 输出文本，拦截内部术语、后台榜单映射名、未经请求的外链 URL、禁词及密钥/堆栈片段 | 拦截并列出命中的具体违规项，退回模型重写；超修正上限报 `R04` |
 
 **C4 确定性正则与函数契约（直接照搬写入 `src/rules/publish-gate.ts`）**：

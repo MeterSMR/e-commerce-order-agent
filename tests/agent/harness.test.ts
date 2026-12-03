@@ -680,6 +680,65 @@ describe('批内咨询、不可变状态与故障恢复', () => {
     expect(d.state).toMatchObject(before);
   });
 
+  it('C076 追问价格和性能分来源时复用本批及游戏档位的证据，保留需求与展示结果', async () => {
+    const d = new Driver();
+    const initial = await d.start();
+    expect(d.calls.at(-1)!.context).not.toHaveProperty('benchmark_sources');
+    const pair = first.slice(0, 2);
+    await d.turn({action:'compare', sku_ids:pair}, step('compare', {items:comparisons(pair)}));
+    const before = structuredClone({requirements:d.state.requirements, current_batch_cards:d.state.current_batch_cards,
+      current_batch_sku_ids:d.state.current_batch_sku_ids, shown_sku_ids:d.state.shown_sku_ids,
+      last_comparison_table:d.state.last_comparison_table});
+    const response = await d.message('这些价格和性能分哪来的？什么时候的数据？',
+      parse(parseTurn(['ask_data_source'])), decide(answer('中关村在线的历史参考价采集于2026-11-05。这批机型的 CPU 性能分来自 PassMark 台式机榜的 2026-11-25 快照；显卡分来自 PassMark，未记录快照日期。英雄联盟配置依据官网及 WeGame。')));
+    expect(response).toMatchObject({response_kind:'qa_answer', requirement_revision:initial.requirement_revision,
+      preserve_current_batch:true, recommendation_batch:null, comparison_table:null, execution_error:null});
+    expect(response.clear_comparison).not.toBe(true);
+    expect(d.state).toMatchObject(before);
+    expect(d.traceEnd()).toMatchObject({result_code:'QA', tool_call_count:0, is_substantive_change:false,
+      action_trace:['mode1_parse','submit_reply'], shown_sku_ids:first});
+    const decision = d.calls.at(-1)!;
+    expect(decision.tools).toEqual(['submit_reply']);
+    expect(decision.context).toMatchObject({expected_reply:'qa_answer', target_sku_ids:first,
+      price_captured_at:'2026-11-05', game_rules_confirmed_at:'2026-11-09',
+      benchmark_sources:{
+        laptop_cpu:{name:expect.stringContaining('PC114'), snapshot_date:'2026-11-16'},
+        desktop_cpu:{name:expect.stringContaining('PassMark'), snapshot_date:'2026-11-25'},
+        gpu:{name:expect.stringContaining('PassMark'), snapshot_date:null},
+      },
+      products:first.map(sku_id => ({sku_id, cpu_score_source:expect.stringMatching(/PassMark.*台式/),
+        sources:expect.arrayContaining([expect.objectContaining({publisher:'中关村在线 ZOL', source_type:'ZOL综述参考报价',
+          source_url:expect.stringContaining('zol.com.cn'), captured_at:'2026-11-05'})])})),
+      game_sources:[
+        {game_name:'英雄联盟', tier_name:'最低配置（可用）', page_title:'官网下载中心：游戏所需配置介绍', url:'https://lol.qq.com/download.shtml', verified_at:'2026-11-06'},
+        {game_name:'英雄联盟', tier_name:'最低配置（可用）', page_title:'WeGame商品页：最低配置', url:'https://www.wegame.com.cn/store/26/lol', verified_at:'2026-11-06'},
+      ],
+      target_hint:expect.stringMatching(/未记录.{0,8}日期|日期.{0,8}未记录/),
+    });
+    expect(JSON.stringify(decision.context)).not.toMatch(/\.csv|\.xlsx|source_id|cpu_matched_name|gpu_matched_name|pc114_laptop_|passmark_desktop_/i);
+    const unscored = namedFollowup('戴尔 XPS 13 2026');
+    unscored.intents = ['ask_data_source'];
+    await d.message('戴尔 XPS 13 2026 的处理器得分来自哪个榜单？', parse(unscored),
+      decide(answer('本地榜单没有收录这款处理器的分数，暂无法比较。')));
+    expect(d.calls.at(-1)!.context).toMatchObject({products:[{sku_id:'ZOL-2173486', cpu_score:'暂无法比较', cpu_score_source:null}]});
+    expect(d.traceEnd()).toMatchObject({tool_call_count:0, is_substantive_change:false});
+  });
+
+  it('C076 已有 CPU 分数但来源记录与本期榜单日期不同，不把分数归到本期快照', async () => {
+    const {queryProducts} = await import('@/tools/query-products');
+    const d = new Driver({queryProducts:async (...args) => {
+      const snapshot = await queryProducts(...args);
+      snapshot.data!.benchmark_sources!.desktop_cpu.snapshot_date = '2030-07-04';
+      return snapshot;
+    }});
+    await d.start();
+    await d.message('这些性能分来自哪一期？', parse(parseTurn(['ask_data_source'])),
+      decide(answer('本批处理器得分的来源无法对应到当前收录的榜单快照。')));
+    expect(d.calls.at(-1)!.context).toMatchObject({benchmark_sources:{desktop_cpu:{snapshot_date:'2030-07-04'}},
+      products:first.map(sku_id => ({sku_id, cpu_score:49385, cpu_score_source:null}))});
+    expect(d.traceEnd()).toMatchObject({tool_call_count:0, requirement_revision:1});
+  });
+
   it('H08 / E13,E14 自然语言本批比较；单款问其他游戏只校验该款', async () => {
     const d = new Driver();
     await d.start();

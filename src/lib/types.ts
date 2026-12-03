@@ -46,7 +46,7 @@ export interface ProductSpecs {
 export interface ProductBenchmarks {
   cpu_mark: number | null;
   cpu_match_status: CpuMatchStatus;
-  cpu_benchmark_source: 'pc114_laptop_20261116' | 'passmark_desktop_20261125' | null;
+  cpu_benchmark_source: string | null; // 源快照标识，展示前与本期榜单核对
   /** 仅后台溯源与 Trace 使用，严禁透出前端 */
   cpu_matched_name: string | null;
   g3d_mark: number | null;
@@ -172,10 +172,19 @@ export interface QueryProductsInput {
   include_sources?: boolean; // 默认 true
 }
 
+export interface BenchmarkSource {
+  name: string | null;
+  snapshot_date: string | null;
+}
+
+export type BenchmarkSources = Record<'laptop_cpu' | 'desktop_cpu' | 'gpu', BenchmarkSource>;
+
 export interface QueryProductsData {
   items: ProductItem[];
   not_found_sku_ids: string[];
   total_catalog_count: number; // 28
+  price_captured_at: string | null;
+  benchmark_sources: BenchmarkSources | null;
 }
 
 export interface QueryGameRulesInput {
@@ -184,6 +193,7 @@ export interface QueryGameRulesInput {
 }
 
 export interface QueryGameRulesData {
+  game_rules_confirmed_at: string | null; // 项目确认规则口径的日期，逐页核验日期见 matched[].sources
   matched: GameRuleTier[];
   unsupported_games: string[]; // 附带 4 款支持游戏清单供说明
   supported_game_names: ['英雄联盟', '无畏契约', '原神', '黑神话：悟空'];
@@ -383,6 +393,9 @@ export interface SessionState {
   // --- 2. 已缓存事实与依据（同会话只读复用） ---
   products: ProductItem[];
   rule_cache: Record<string, GameRuleTier>;
+  price_captured_at: string | null;
+  benchmark_sources: BenchmarkSources | null;
+  game_rules_confirmed_at: string | null;
   catalog_loaded: boolean;
   loaded_game_rule_keys: string[]; // 如 "GAME-01:min"、"GAME-03:support"
   confirmed_missing_keys: string[]; // 本地已确认缺项（禁止重复查）

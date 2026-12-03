@@ -175,13 +175,18 @@ export async function runQueries(rt: TurnRuntime, queries: PreparedQuery[]) {
   }
   for (const result of results) {
     if (result.name === 'query_products' && result.envelope.data) {
-      const { items, not_found_sku_ids } = result.envelope.data;
+      const { items, not_found_sku_ids, benchmark_sources, price_captured_at } = result.envelope.data;
       const products = result.mode === 'catalog_all' ? new Map<string, (typeof items)[number]>() : productIndex(rt.session);
       for (const item of items) products.set(item.sku_id, item);
       rt.session.products = [...products.values()];
+      if (benchmark_sources) {
+        rt.session.benchmark_sources = benchmark_sources;
+        rt.session.price_captured_at = price_captured_at;
+      }
       if (result.mode === 'catalog_all') rt.session.catalog_loaded = true;
       rt.session.confirmed_missing_keys = [...new Set([...rt.session.confirmed_missing_keys, ...not_found_sku_ids.map(id => 'sku:' + id)])];
     } else if (result.name === 'query_game_rules' && result.envelope.data) {
+      rt.session.game_rules_confirmed_at = result.envelope.data.game_rules_confirmed_at;
       for (const tier of result.envelope.data.matched) rt.session.rule_cache[ruleKey(tier)] = tier;
       rt.session.loaded_game_rule_keys = Object.keys(rt.session.rule_cache);
       const missing = result.envelope.data.unsupported_tiers.map(t => t.game_id + ':' + t.requested_tier);

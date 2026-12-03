@@ -25,9 +25,44 @@ describe("只读工具返回契约", () => {
     const res = await queryProducts({ ...revision, mode: "by_sku_ids", sku_ids: ids, include_sources: false });
     expect(res.data?.items.map(i => i.sku_id)).toEqual([ids[0], ids[2]]);
     expect(res.data?.items.every(i => !i.sources.length)).toBe(true);
+    expect(res.data).toMatchObject({ price_captured_at: null, benchmark_sources: null });
     expect(res.data?.not_found_sku_ids).toEqual(["unknown"]);
     const empty = await queryProducts({ ...revision, mode: "by_sku_ids", sku_ids: ["missing"] });
     expect(empty).toMatchObject({ status: "ok", error: null, data: { items: [] } });
+  });
+
+  it("C076 传播本次运行时快照的日期与公开榜单名称，不借用其他来源的日期", async () => {
+    const products = structuredClone(data.loadProducts());
+    const games = structuredClone(data.loadGameRules());
+    products.meta.price_captured_at = "2031-04-01";
+    const snapshots = products.meta.source_snapshots;
+    snapshots.laptop_cpu_csv = snapshots.laptop_cpu_csv.replaceAll("20261116", "20310402").replaceAll("2026-11-16", "2031-04-02");
+    snapshots.desktop_cpu_xlsx = snapshots.desktop_cpu_xlsx.replaceAll("20261125", "20310403").replaceAll("2026-11-25", "2031-04-03");
+    games.meta.confirmed_at = "2031-04-04";
+    vi.spyOn(data, "loadProducts").mockReturnValue(products);
+    vi.spyOn(data, "loadGameRules").mockReturnValue(games);
+
+    const product = await queryProducts(catalog);
+    expect(product.data).toMatchObject({
+      price_captured_at: "2031-04-01",
+      benchmark_sources: {
+        laptop_cpu: { name: expect.stringContaining("PC114"), snapshot_date: "2031-04-02" },
+        desktop_cpu: { name: expect.stringContaining("PassMark"), snapshot_date: "2031-04-03" },
+        gpu: { name: expect.stringContaining("PassMark"), snapshot_date: null },
+      },
+    });
+    expect(JSON.stringify(product.data!.benchmark_sources)).not.toMatch(/\.csv|\.xlsx|pc114_laptop_|passmark_desktop_/i);
+    const tiers = await queryGameRules({ ...revision, queries: [{ game_id: "英雄联盟", tier_id: "min" }] });
+    expect(tiers.data).toMatchObject({ game_rules_confirmed_at: "2031-04-04" });
+    expect(tiers.data?.matched[0]?.sources[0]?.verified_at).toBe("2026-11-06");
+
+    snapshots.laptop_cpu_csv = "private/PassMark_laptop_20310406.csv";
+    snapshots.gpu_csv = "private/unidentified-list.csv";
+    const changed = await queryProducts(catalog);
+    expect(changed.data?.benchmark_sources).toMatchObject({
+      laptop_cpu: { name: expect.stringContaining("PassMark"), snapshot_date: "2031-04-06" },
+      gpu: { name: null, snapshot_date: null },
+    });
   });
 
   it("按别名读取已收录档位，省略档位返回全档，重复请求合并", async () => {

@@ -18,7 +18,7 @@ function proposal(): GateInput {
     condition_summary: buildConditionSummaryVM(req, false), preserve_current_batch: false,
     price_disclaimer: { visible: true, captured_at: '2026-11-05', text: '历史参考价（2026-11-05 采集）' },
   };
-  return { response, expectedSkuIds: ids, copySkuIds: ids, products,
+  return { response, expectedSkuIds: ids, copySkuIds: ids, products, expectedPriceDate: '2026-11-05',
     session: { evaluations: q.evaluations, pending_confirmations: [], requirements: req, current_batch_sku_ids: [], shown_sku_ids: [],
       clarification_used: 0, awaiting_clarification: null, ranked_qualified_sku_ids: ids } };
 }
@@ -62,6 +62,26 @@ it('T-L1-10 U12 C3 checks single-card scores and price notices', () => {
   input.response.recommendation_batch!.cards[0]!.limitations = ['性能分很高'];
   rejected(input, 'C3', 'CARD_SCORE');
   input.response.price_disclaimer.visible = false;
+  rejected(input, 'C3', 'MISSING_PRICE_DISCLAIMER');
+});
+
+it.each([false, true])('C3 uses the catalog capture date for the footer (products cached: %s)', hasProducts => {
+  const input = proposal();
+  input.products = hasProducts ? products : [];
+  input.response.response_kind = 'qa_answer';
+  input.response.recommendation_batch = null;
+  input.expectedPriceDate = '2028-07-14';
+  const footer = input.response.price_disclaimer;
+  footer.captured_at = input.expectedPriceDate;
+  footer.text = '历史参考价（2028-07-14 采集）';
+  expect(runPublishGate(input).passed).toBe(true);
+  footer.captured_at = '2026-11-05';
+  rejected(input, 'C3', 'MISSING_PRICE_DISCLAIMER');
+  footer.captured_at = input.expectedPriceDate;
+  footer.text = '历史参考价（2026-11-05 采集）';
+  rejected(input, 'C3', 'MISSING_PRICE_DISCLAIMER');
+  input.expectedPriceDate = '';
+  footer.captured_at = '';
   rejected(input, 'C3', 'MISSING_PRICE_DISCLAIMER');
 });
 

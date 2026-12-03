@@ -2,12 +2,14 @@ import "server-only";
 import { loadGameRules } from "@/lib/data-loader";
 import type { QueryGameRulesData, ToolEnvelope } from "@/lib/types";
 import { QueryGameRulesInputSchema, readSnapshot } from "./types";
+import { isoDate } from "./benchmark-sources";
 
 export async function queryGameRules(input: unknown, signal?: AbortSignal): Promise<ToolEnvelope<QueryGameRulesData>> {
   const parsed = QueryGameRulesInputSchema.safeParse(input);
   return readSnapshot(input, parsed, signal, request => {
-    const { games } = loadGameRules();
+    const { games, meta } = loadGameRules();
     const data: QueryGameRulesData = {
+      game_rules_confirmed_at: isoDate(meta.confirmed_at),
       matched: [],
       unsupported_games: [],
       supported_game_names: ["英雄联盟", "无畏契约", "原神", "黑神话：悟空"],

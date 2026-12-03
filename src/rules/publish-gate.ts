@@ -38,6 +38,7 @@ export interface GateInput {
   response: ChatTurnResponse;
   session: Pick<SessionState, 'pending_confirmations' | 'evaluations' | 'requirements' | 'ranked_qualified_sku_ids' | 'shown_sku_ids' | 'current_batch_sku_ids' | 'clarification_used' | 'awaiting_clarification'>;
   expectedSkuIds: string[];
+  expectedPriceDate: string;
   products: ProductItem[];
   allowUrls?: boolean;
   allowedSourceUrls?: string[];
@@ -122,8 +123,8 @@ export function runPublishGate(input: GateInput): PublishGateResult {
     fail('C3', 'MISSING_BATCH_NOTICE', '推荐批次缺少项目口径和效果提示');
   }
   if (comparing && table?.footer_note !== comparisonFooter) fail('C3', 'MISSING_COMPARISON_NOTE', '缺少对比表说明');
-  if (kind !== 'reset_done' && (!res.price_disclaimer.visible || !res.price_disclaimer.text.includes(res.price_disclaimer.captured_at) ||
-    res.price_disclaimer.captured_at !== (products[0]?.price.captured_at ?? '2026-11-05'))) {
+  if (kind !== 'reset_done' && (!res.price_disclaimer.visible || !input.expectedPriceDate
+    || res.price_disclaimer.captured_at !== input.expectedPriceDate || !res.price_disclaimer.text.includes(input.expectedPriceDate))) {
     fail('C3', 'MISSING_PRICE_DISCLAIMER', '须披露参考价采集日期');
   }
   if (recommending && (!batch || batch.cards.length < 1 || batch.cards.length > 3)) fail('C4', 'CARD_COUNT', '每批仅限一至三款');

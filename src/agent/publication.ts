@@ -5,7 +5,7 @@ import { sliceNextBatch } from '@/rules/ranking';
 import { buildComparisonTableVM, buildRecommendationBatchVM } from '@/rules/view-model';
 import { runPublishGate } from '@/rules/publish-gate';
 import type { BatchCopySchema, ComparisonCopySchema } from './schemas';
-import { makeResponse, productIndex, type TurnRuntime } from './context-builder';
+import { makeResponse, priceCapturedAt, productIndex, type TurnRuntime } from './context-builder';
 
 export class RejectedAction extends Error {
   constructor(message: string, readonly code = 'invalid_reply') { super(message); }
@@ -43,7 +43,7 @@ export function publish(
   const { session } = rt;
   rt.assertActive();
   const gate = runPublishGate({
-    response, session, expectedSkuIds, products: session.products, copySkuIds,
+    response, session, expectedSkuIds, products: session.products, copySkuIds, expectedPriceDate: priceCapturedAt(session),
     allowUrls: allowedSourceUrls !== undefined, allowedSourceUrls, consumeClarification,
   });
   rt.event('publish_gate', { passed: gate.passed, violations: gate.violations.map(({ stage, code }) => ({ stage, code })) });

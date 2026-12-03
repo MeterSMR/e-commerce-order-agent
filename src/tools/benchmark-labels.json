@@ -1,0 +1,9 @@
+{
+  "publishers": {
+    "pc114": "PC114",
+    "passmark": "PassMark"
+  },
+  "legacy_snapshots": {
+    "gpu-mark.csv": "PassMark"
+  }
+}

@@ -45,6 +45,17 @@ function gameResults(checks: SessionState['evaluations'][string]['required_game_
   }));
 }
 
+function cpuScoreSource(item: ProductItem, session: SessionState) {
+  if (item.benchmarks.cpu_mark === null || !session.benchmark_sources) return null;
+  const parts = /^(?<publisher>[a-z0-9]+)_(?<role>laptop|desktop)_(?<date>\d{8})$/
+    .exec(item.benchmarks.cpu_benchmark_source?.toLowerCase() ?? '')?.groups;
+  if (!parts?.publisher) return null;
+  const { publisher, role, date } = parts;
+  const snapshot = session.benchmark_sources[role === 'laptop' ? 'laptop_cpu' : 'desktop_cpu'];
+  if (snapshot.snapshot_date && snapshot.snapshot_date.replaceAll('-', '') !== date) return null;
+  return snapshot.name?.toLowerCase().startsWith(publisher + ' ') ? snapshot.name : null;
+}
+
 export function buildWriteContext(session: SessionState, ids: string[], includeSources = false) {
   const byId = productIndex(session);
   const products = ids.slice(0, 3).map(id => {
@@ -59,16 +70,21 @@ export function buildWriteContext(session: SessionState, ids: string[], includeS
       required_games: gameResults(evaluation?.required_game_evals ?? null),
       optional_games: gameResults(evaluation?.optional_game_evals ?? null),
       higher_tier_headroom: evaluation?.higher_tier_headroom ?? [],
-      ...(includeSources ? { sources: item.sources } : {}),
+      ...(includeSources ? {
+        sources: item.sources.map(({ publisher, source_type, source_url, captured_at }) =>
+          ({ publisher, source_type, source_url, captured_at })),
+        cpu_score_source: cpuScoreSource(item, session),
+      } : {}),
     };
   });
   return { requirements: session.requirements, target_sku_ids: ids, products };
 }
 
 export function relevantRules(session: SessionState, parsed: ParsedTurnOutput): GameRuleTier[] {
-  const ids = new Set(session.requirements.games.map(g => g.game_id));
-  if (parsed.target_reference.followup_game_id) ids.add(parsed.target_reference.followup_game_id);
-  return Object.values(session.rule_cache).filter(rule => ids.has(rule.game_id));
+  const { followup_game_id, followup_tier_id } = parsed.target_reference;
+  return Object.values(session.rule_cache).filter(rule =>
+    session.requirements.games.some(game => game.game_id === rule.game_id && game.resolved_tier_id === rule.tier_id) ||
+    (rule.game_id === followup_game_id && (!followup_tier_id || rule.tier_id === followup_tier_id)));
 }
 
 export function asksSources(parsed: ParsedTurnOutput) {
@@ -173,12 +189,20 @@ export function ruleStats(session: SessionState) {
   };
 }
 
+export function priceCapturedAt(session: Pick<SessionState, 'price_captured_at' | 'products'>): string {
+  if (session.price_captured_at) return session.price_captured_at;
+  try {
+    return loadProducts().meta.price_captured_at;
+  } catch {
+    // Keep error responses available even if the catalog cannot be read.
+    return session.products[0]?.price.captured_at ?? '';
+  }
+}
+
 export function makeResponse(rt: Pick<TurnRuntime, 'session' | 'req'>, kind: TurnResponseKind): ChatTurnResponse {
   const { session, req } = rt;
   const home = kind === 'reset_done';
-  // Even if the data file is unreadable, the error card must still be deliverable.
-  let date = session.products[0]?.price.captured_at ?? '';
-  try { date = loadProducts().meta.price_captured_at; } catch { /* No disclosed date without evidence. */ }
+  const date = priceCapturedAt(session);
   return {
     request_id: req.request_id, session_id: session.session_id, session_epoch: session.session_epoch,
     requirement_revision: session.requirements.requirement_revision,

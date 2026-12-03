@@ -14,6 +14,7 @@ export function freshSession(sessionId: string, epoch = 1): SessionState {
       last_change_summary: null,
     },
     products: [], rule_cache: {}, catalog_loaded: false, loaded_game_rule_keys: [], confirmed_missing_keys: [],
+    price_captured_at: null, benchmark_sources: null, game_rules_confirmed_at: null,
     evaluations_revision: -1, evaluations: {}, ranked_qualified_sku_ids: [], adhoc_game_checks: {},
     pending_confirmations: [], awaiting_clarification: null, clarification_used: 0, shown_sku_ids: [], current_batch_sku_ids: [],
     current_batch_cards: null, last_comparison_table: null, retry_context: null, history: [], in_flight: null,

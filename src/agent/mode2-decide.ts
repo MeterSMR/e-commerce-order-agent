@@ -59,6 +59,9 @@ function classify(rt: TurnRuntime, parsed: ParsedTurnOutput): Intent {
       return resolveNamedProduct(session, ref.mentioned_model_names[0]!);
     }
     const target = resolveNaturalLanguageCompare(ref, session.current_batch_sku_ids, productIndex(session));
+    if (target.kind === 'no_active_batch' && asksSources(parsed) && !parsed.intents.includes('compare_current_batch')) {
+      return { kind: 'qa', ids: [], hint: '仅据已缓存的来源回答；尚未查询的部分应说明没有已核实的记录。' };
+    }
     if (target.kind === 'valid_compare') {
       if (parsed.intents.includes('compare_current_batch')) return { kind: 'comparison', ids: target.sku_ids, hint: '' };
       return { kind: 'qa', ids: target.sku_ids, hint: '仅引用当前批的已核实配置及来源。' };
@@ -146,6 +149,11 @@ function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
       + `然后在 question 中只用一个问句接回上次的未决问题：${lastQuestion ?? resumeGap.summary}。本轮不扣额度，不要引入其他条件。`;
   } else if (expected === 'clarification' && pending.some(g => g.type === 'missing_game')) {
     hint = '如果用户同时提到生产力用途和玩游戏，先简要说明只能按游戏配置核验，再问一个问题确认必玩游戏。';
+  } else if (expected === 'qa_answer' && asksSources(parsed)) {
+    hint += '根据已读来源分三点回答：历史参考价的报价来源及采集日期；项目采用的笔记本 CPU、台式机 CPU 和显卡性能榜单，逐项说明各自的日期。'
+      + '按每款电脑实际命中的榜单解释分数，这是配置比较的项目参考口径，并非对这几台电脑的实测跑分。'
+      + '说明当前游戏及档位采用的官网和补充页面，并区分页面核验日期与项目配置规则核对日期。'
+      + '哪一项未记录日期，就明确说明该项未记录，不借用其他日期。不输出内部文件名、路径或后台映射名。';
   } else if (expected === 'qa_answer' && parsed.intents.length === 1 && parsed.intents[0] === 'off_topic') {
     hint = '用 2–3 句简短作答。第一句直接说明所问事项不在本导购服务范围内；索要外部内容时明确不能联网推荐攻略或文章，'
       + '若承接未支持游戏的选购需求，在同一句点名该游戏并说明无法核验。严禁用通用常识展开分步攻略、参数选购步骤、教程或技术原理科普。'
@@ -159,9 +167,9 @@ type Plan = ReturnType<typeof plan>;
 
 function decisionContext(rt: TurnRuntime, p: Plan, parsed: ParsedTurnOutput, feedback: string | null) {
   const { session } = rt;
-  const rules = relevantRules(session, parsed);
+  const includeSources = asksSources(parsed);
   return {
-    ...buildWriteContext(session, p.ids.filter(id => session.products.some(product => product.sku_id === id)), asksSources(parsed)),
+    ...buildWriteContext(session, p.ids.filter(id => session.products.some(product => product.sku_id === id)), includeSources),
     target_sku_ids: p.ids, unread_sku_ids: p.missingProducts,
     message: rt.req.action === 'message' ? rt.req.text : session.history.filter(h => h.role === 'user').at(-1)?.text,
     parsed_turn: parsed, catalog_loaded: session.catalog_loaded, pending_confirmations: session.pending_confirmations,
@@ -172,7 +180,15 @@ function decisionContext(rt: TurnRuntime, p: Plan, parsed: ParsedTurnOutput, fee
       const check = session.adhoc_game_checks[id + ':' + ruleKey(q)];
       return check ? [check.result] : [];
     })),
-    ...(asksSources(parsed) ? { game_sources: rules.flatMap(t => t.sources) } : {}),
+    ...(includeSources ? {
+      price_captured_at: session.price_captured_at,
+      benchmark_sources: session.benchmark_sources,
+      game_rules_confirmed_at: session.game_rules_confirmed_at,
+      game_sources: relevantRules(session, parsed).flatMap(rule =>
+        rule.sources.map(({ page_title, url, verified_at }) => ({
+          game_name: rule.game_name, tier_name: rule.tier_name, page_title, url, verified_at,
+        }))),
+    } : {}),
     expected_reply: p.expected, expected_reason: p.reason,
     target_hint: p.hint, allowed_actions: p.allowed, feedback,
   };
