@@ -100,8 +100,29 @@ def grade(result):
             if re.search(claim, re.sub(r"“[^”]*”|「[^」]*」", "", text)):
                 check(False,"将混合笔记本目录误称为 28 款游戏本","模型 / 目录说明")
         elif i==52:
-            check("5788" in text,"回复未交代最低合格参考价 5,788 元")
-            verify(any_of("88元","88块","差88") and any_of("显卡","gpu"),"需复核差 88 元与 ThinkPad 显卡证据是否说清")
+            reasons = normal("。".join(filter(None, [r.get("assistant_text"), detail.get("title"), detail.get("explanation")])))
+            no_dgpu = r"核显|集显|核心显卡|集成(?:显卡|图形|显示|gpu)|(?:无|缺少?|没有?|未搭载|未配(?:备|置)?|不带|不具备|非)(?:独显|独立显卡|独立gpu)"
+            check(re.search(no_dgpu,reasons),"未说明有些预算内机型只有核显或没有独立显卡")
+            all_models = r"(?:预算内|元以内|元内)(?:的?(?:机型|电脑|机器))?(?:都|均|全(?:部)?)(?:是|为|只有|只配)?"
+            check(not re.search(all_models + "(?:" + no_dgpu + ")", reasons),"预算内并非所有机型都没有独显")
+            # A missing GPU and an underpowered GPU are distinct exclusion reasons.
+            other = re.sub(no_dgpu, "", reasons)
+            gpu = r"(?:显卡|独显|gpu|图形性能|图形能力|(?:另一款|另一台|或)性能)"
+            below = r"(?:不(?:足|够|达标|及|满足|符合|合格)|(?:太|偏|较)[低弱]|低于|弱于|[没未][有能]?达|达不到|够不上|跟不上|[没未]过|(?:未能?|没有?|无法)通过|过不了)"
+            clauses = re.split(r"[。;；]|cpu|处理器|内存|显存|vram|存储|硬盘|系统|windows|os", other)
+            check(any(re.search(gpu + r".{0,18}" + below, clause) for clause in clauses),
+                  "未说明预算内还有机型的显卡性能达不到游戏要求")
+            steps = detail.get("next_steps")
+            advice = normal("。".join(s for s in steps if isinstance(s, str))) if isinstance(steps,list) else ""
+            substantive = re.sub(r"谢谢|感谢|理解|再见|稍后|重试|再试|一次|请|您|你", "", advice)
+            if not any(c.isalnum() for c in substantive):
+                check(False,"缺少可供用户选择的调整建议")
+            else:
+                change = r"(?:调整|放宽|提高|增加|降低|换|改|新的?|补充|重新设定)"
+                subject = r"(?:预算|上限|价位|金额|条件|需求|用途|游戏|档位|配置)"
+                verify(re.search(change + r"[^。]{0,12}" + subject + "|" + subject + r"[^。]{0,12}" + change, advice)
+                       or re.search(r"暂缓|暂不购买|先不买|等(?:待|等|降价|促销|活动|目录更新)", advice),
+                       "建议文字需复核：是否给出用户可选择的改条件或暂缓方案")
         elif i in {53,54,56}:
             check(any_of("64位","位数","系统位宽","64bit"),"未说明操作系统未标明 64 位")
             evaluation=next((x for x in t.get("sku_evaluations",[]) if x.get("sku_id")==THINKPAD),{})

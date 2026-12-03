@@ -1,6 +1,6 @@
 import 'server-only';
 import type {
-  AgentTurnRequest, ChatTurnResponse, GameRuleTier, ProductItem, SessionState, TurnResponseKind,
+  AgentTurnRequest, CandidateEvaluation, ChatTurnResponse, GameRuleTier, ProductItem, SessionState, TurnResponseKind,
 } from '@/lib/types';
 import { loadProducts } from '@/lib/data-loader';
 import { buildConditionSummaryVM } from '@/rules/view-model';
@@ -73,6 +73,29 @@ export function asksSources(parsed: ParsedTurnOutput) {
   return parsed.intents.includes('ask_data_source');
 }
 
+function summarizeGameFailures(evaluations: CandidateEvaluation[]) {
+  const counts: Record<string, number> = {};
+  const overlaps: Record<string, number> = {};
+  for (const candidate of evaluations) {
+    if (candidate.hard_eval.overall !== 'PASS' || candidate.overall_status !== 'FAIL') continue;
+    // GPU and VRAM can both fail for lack of a discrete GPU. Count a laptop once
+    // per cause, even when multiple required games report that same failure.
+    const reasons = new Set<string>();
+    for (const game of Object.values(candidate.required_game_evals ?? {})) {
+      for (const dimension of game.fail_dimensions) {
+        const reason = game.dimensions[dimension].reason.replace(/低于下限 [\d.]+$/, '低于要求');
+        reasons.add(reason);
+      }
+    }
+    for (const reason of reasons) counts[reason] = (counts[reason] ?? 0) + 1;
+    if (reasons.size > 1) {
+      const combination = [...reasons].sort().join('；');
+      overlaps[combination] = (overlaps[combination] ?? 0) + 1;
+    }
+  }
+  return { counts, overlaps };
+}
+
 export function ruleStats(session: SessionState) {
   const items = Object.values(session.evaluations).filter(e => e.evaluated_at_revision === session.requirements.requirement_revision);
   const unknown = items.filter(e => e.overall_status === 'UNKNOWN').flatMap(e => [
@@ -84,6 +107,7 @@ export function ruleStats(session: SessionState) {
     hard_fail_count: items.filter(e => e.hard_eval.overall === 'FAIL').length,
     hard_unknown_count: items.filter(e => e.hard_eval.overall === 'UNKNOWN').length,
     qualified_count: session.ranked_qualified_sku_ids.length,
+    game_fail_reasons: summarizeGameFailures(items),
     unknown_candidate_count: items.filter(e => e.overall_status === 'UNKNOWN').length, unknown_reasons: [...new Set(unknown)],
   };
 }

@@ -103,7 +103,11 @@ function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
   if (expected === 'clarification' && (session.clarification_used < 3 || resumeGap)) allowed.push('ask_clarification');
   allowed.push('submit_reply');
   let hint = intent.hint;
-  if (nonGamingOnly) {
+  if (expected === 'unable_to_recommend' && reason === 'no_match' && stats.hard_pass_count > 0) {
+    hint = '在说明中说清满足预算和其他硬条件的机型有几款，按 rule_statistics.game_fail_reasons.counts 逐项说明必要游戏的具体淘汰原因和款数。'
+      + 'overlaps 表示同一批机型同时有多个原因，表述为“其中”，不要重复计数。只使用已核验的结果，不推测超预算机型的游戏表现或差价。'
+      + '给出下一步建议：用户可以主动调整预算或其他条件后重新筛选，未经确认不得放宽预算或推荐不达标机型。';
+  } else if (nonGamingOnly) {
     hint = '在说明中点明用户提出的具体用途和软件，解释无法据此评估机型。' + capabilities
       + '在下一步建议中列出这四款游戏，引导用户主动选择需要核验的游戏。';
   } else if (resumeGap) {

@@ -451,6 +451,66 @@ describe('入口分流、受控查询与确认', () => {
     expect(d.traceEnd().tool_call_count).toBe(0);
   });
 
+  it('C052 仅汇总 5700 元硬上限内的英雄联盟最低档失败原因，预算外机型不核验游戏', async () => {
+    const d = new Driver();
+    const parsed = parseTurn(['shopping_requirement'], {
+      budget_action:'set', budget_kind:'hard_max', budget_value_1:5700, games_action:'merge', games:[league],
+    });
+    const response = await d.message('预算最多 5700 元，玩英雄联盟', parse(parsed),
+      decide(queries()), decide(unable('no_match')));
+    expect(response).toMatchObject({
+      ui_badge:'unable_to_recommend', response_kind:'unable_to_recommend', unable_to_recommend:{reason_category:'no_match'},
+      recommendation_batch:null, execution_error:null,
+    });
+    expect(d.traceEnd()).toMatchObject({result_code:'R02', tool_call_count:2, shown_sku_ids:[], pending_confirmations:[]});
+    expect(d.state.requirements.budget).toMatchObject({kind:'hard_max', max_cny:5700});
+    expect(d.state.ranked_qualified_sku_ids).toEqual([]);
+
+    const decision = d.calls.at(-1)!;
+    expect(decision.mode).toBe('decide');
+    expect(decision.context).toMatchObject({
+      expected_reply:'unable_to_recommend', expected_reason:'no_match',
+      rule_statistics:{catalog_count:28, hard_pass_count:4, hard_fail_count:24, qualified_count:0, unknown_candidate_count:0},
+    });
+    const {rule_statistics, target_hint} = decision.context as {
+      rule_statistics: {game_fail_reasons: {counts: Record<string, number>; overlaps: Record<string, number>}};
+      target_hint: string;
+    };
+    const noDgpu = '该配置未配备独立显卡';
+    const incompatibleOs = '不是受支持的 64 位 Windows 系统';
+    // 无独显同时导致 GPU、显存检查失败，只算一台；MacBook 另有操作系统限制。
+    const expectedReasons = {
+      counts: {[noDgpu]:3, '独显参考性能低于要求':1, [incompatibleOs]:1},
+      overlaps: {[[noDgpu, incompatibleOs].sort().join('；')]:1},
+    };
+    expect(rule_statistics.game_fail_reasons).toEqual(expectedReasons);
+    expect(target_hint).toContain('game_fail_reasons');
+    expect(target_hint).toMatch(/未经确认不得放宽预算/);
+    expect(target_hint).toContain('重新筛选');
+    const outsideBudget = d.state.products.filter(p => p.price.price_min_cny! > 5700);
+    expect(outsideBudget).toHaveLength(24);
+    expect(outsideBudget).toContainEqual(expect.objectContaining({sku_id:'ZOL-2066357', price:expect.objectContaining({price_min_cny:5788})}));
+    for (const p of outsideBudget) {
+      expect(d.state.evaluations[p.sku_id]).toMatchObject({hard_eval:{budget_status:'FAIL'}, required_game_evals:null, optional_game_evals:null});
+    }
+    const gameKey = 'GAME-01:min';
+    const mac = d.state.evaluations['ZOL-2159315']!.required_game_evals![gameKey]!;
+    expect(mac.fail_dimensions).toEqual(expect.arrayContaining(['os','gpu','vram']));
+    const thinkPad = d.state.evaluations['ZOL-1295682']!.required_game_evals![gameKey]!;
+    expect(thinkPad.dimensions).toMatchObject({gpu:{status:'FAIL'}, os:{status:'UNKNOWN'}});
+
+    const addGame = parseTurn(['modify_requirements'], {
+      games_action:'merge', games:[{...league, raw_game_name:'无畏契约', mapped_game_id:'GAME-02'}],
+    });
+    await d.message('还必须能玩无畏契约，预算不变', parse(addGame),
+      decide([queries(2,'GAME-02')[1]!]), decide(unable('no_match')));
+    const latestContexts = d.calls.slice(-2).map(req => req.context as {rule_statistics: typeof rule_statistics});
+    // 读取新增游戏依据前须排除旧修订。两款必玩游戏均评估后，每条原因仍按机型计数。
+    expect(latestContexts[0]!.rule_statistics.game_fail_reasons).toEqual({counts:{}, overlaps:{}});
+    expect(Object.keys(d.state.evaluations['ZOL-2159315']!.required_game_evals!).sort()).toEqual(['GAME-01:min','GAME-02:min']);
+    expect(latestContexts[1]!.rule_statistics.game_fail_reasons).toEqual(expectedReasons);
+  });
+
   it('H09 / E10 缺 64 位证据只报证据不足；重复查询不得再次执行', async () => {
     const d = new Driver();
     const q = queries(1, 'GAME-02');
