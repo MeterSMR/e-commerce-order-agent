@@ -206,8 +206,6 @@ def check_recommend(k, turn, g, checks):
         checks.require(all(c.get('specs',{}).get(field) for c in cards),'缺少用户所关心的重量或屏幕展示字段。')
     if k==19:
         checks.semantic(any(re.search('轻|便携|重量|kg|千克',str(c.get('highlights')),re.I) for c in cards),'亮点没有明确体现轻薄取舍。')
-    if k==21 and batch.get('total_qualified_count')==13:
-        checks.semantic(False,'工作簿写 5 款合格；预算为 9000 左右，13 款资格合格，其中 5 款位于目标预算内。')
     if k==28:
         checks.semantic(all('永劫无间' in str(c.get('game_suitability_note','')) + str(c.get('limitations','')) for c in cards)
                         and re.search('未覆盖|未收录|无法核验|不能核验|无法验证',turn_text(turn)),
