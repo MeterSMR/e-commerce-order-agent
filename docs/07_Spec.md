@@ -1461,7 +1461,7 @@ export interface PublishGateResult {
 export const C4_BANNED_PATTERNS: Array<{ code: string; regex: RegExp; skipWhenAllowUrls?: boolean }> = [
   { code: 'INTERNAL_CODE', regex: /\b(PASS|FAIL|UNKNOWN|R0[1-4]|H0[1-9]|H1[0-2]|GAME-0[1-4]|ZOL-\d+)\b/i },
   { code: 'INTERNAL_BENCHMARK_FIELD', regex: /\b(cpu_mark|g3d_mark|cpu_matched_name|gpu_matched_name|pc114_laptop|passmark_desktop|desktop_dgpu|laptop_dgpu|requirement_revision|session_epoch)\b/i },
-  { code: 'PROHIBITED_MARKETING_OR_FPS', regex: /(实时价|实时成交价|当前最低价|全市场最优|全网最优|绝对最好|性价比极高|保证.{0,6}帧|稳[定住]?.{0,4}\d+\s*帧|实测帧率)/i },
+  { code: 'PROHIBITED_MARKETING_OR_FPS', regex: /全市场最优|全网最优|绝对最好|性价比极高|性能很强/ },
   { code: 'SECRET_OR_STACK', regex: /(sk-[a-zA-Z0-9_-]{10,}|OPENAI_API_KEY|Error:\s+at\s+)/ },
   { code: 'UNREQUESTED_URL', regex: /https?:\/\/\S+/i, skipWhenAllowUrls: true },
 ];
@@ -1484,6 +1484,8 @@ export function isBundledMultiQuestion(question: string): boolean {
 ```
 
 C4 打回澄清草稿时，将对应的修改提示随 `BUNDLED_QUESTION` 返回给模型。问号按中英文合计，优先检查。单问中用“同时”或“以及”说明两项条件冲突可以放行。
+
+`PROHIBITED_MARKETING_OR_FPS` 对上表五个绝对营销词一律拦截。对实时价、实时成交价、当前最低价、帧数或 FPS 保证、稳帧、实测帧率、高画质流畅或畅玩，逐处检查命中位置的紧邻前文。只有同一分句里直接否定该表述才放行，例如“不代表实时成交价”“不保证画质或帧率”“240Hz 刷新率不等于稳定 240 帧”。否定的作用域在逗号、句末标点或“但、不过、仍然、依然、却”等转折处截止。独立承诺、无关否定、双重否定及转折后的肯定承诺仍拦截，例如“不代表实时价，但能稳 60 帧”。重写保留针对当前问题的已核实事实与具体限制。用户原话进入条件摘要时，`safeConditionLabel` 对受限表述和帧率用语直接使用备用标签。
 
 > 动态映射名补充拦截：C4 同时检查当前批次或目录中所有 `cpu_matched_name !== specs.cpu_model`、`gpu_matched_name !== specs.gpu_model` 的后台映射名（如 `"Apple A18 Pro (MacBook Neo)"`），命中即报 `BACKEND_MAPPING_NAME_LEAK` 打回重写。
 

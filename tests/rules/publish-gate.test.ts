@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { ChatTurnResponse, ParsedTurnOutput } from '@/lib/types';
-import { runPublishGate, type GateInput } from '@/rules/publish-gate';
+import { runPublishGate, safeConditionLabel, type GateInput } from '@/rules/publish-gate';
 import { resolveNaturalLanguageCompare, validateUiCompare } from '@/rules/compare-validator';
 import { evaluateCatalogQualification } from '@/rules/qualification';
 import { buildConditionSummaryVM, buildComparisonTableVM, buildRecommendationBatchVM } from '@/rules/view-model';
@@ -285,11 +285,54 @@ it('C3 checks condition-price disclosure and C4 caps cards at three', () => {
   rejected(input, 'C4', 'CARD_COUNT');
 });
 
+function checkAssistantCopy(text: string, kind: 'qa_answer' | 'clarification' = 'qa_answer') {
+  const input = proposal();
+  input.response.recommendation_batch = null;
+  input.response.response_kind = kind;
+  input.response.assistant_text = text;
+  return runPublishGate(input);
+}
+
+it.each([
+  ['qa_answer', '不代表实时成交价。'],
+  ['qa_answer', '配置达标不代表实测帧率或画质。'],
+  ['qa_answer', '不保证画质或帧率。'],
+  ['qa_answer', '不能保证稳定 240 帧。'],
+  ['qa_answer', '不保证能稳定60 FPS。'],
+  ['clarification', '240Hz 刷新率不等于稳定 240 帧。您接受按配置档位筛选吗？'],
+] as const)('C038/C074 C4 放行直接否定效果或实时价格的 %s 文案：%s', (kind, text) => {
+  expect(checkAssistantCopy(text, kind)).toEqual({ passed: true, violations: [] });
+});
+
+it.each([
+  '这款能保证60帧。',
+  '不代表实时价，但能稳 60 帧。',
+  '不保证 4K，但高画质流畅。',
+  '性价比极高。',
+  '无法保证 4K 但能保证60帧。',
+  '不代表实时成交价。这款能稳定 60 FPS。',
+  '不是顶配也能稳60帧。',
+  '并非不能保证60帧。',
+  '不保证也稳60帧。',
+  '不保证帧率，但性价比极高。',
+  '并非全网最优。',
+  '不能称为性能很强。',
+])('C038/C074 C4 拦截肯定承诺及绝对营销：%s', text => {
+  expect(checkAssistantCopy(text)).toMatchObject({ passed: false,
+    violations: [{ stage: 'C4', code: 'PROHIBITED_MARKETING_OR_FPS' }] });
+});
+
+it('C038/C074 用户提供的条件标签仍保守过滤受限表述', () => {
+  expect(safeConditionLabel('不代表实时成交价', '未核实的价格条件')).toBe('未核实的价格条件');
+  expect(safeConditionLabel('这款能保证60帧', '未核实的性能条件')).toBe('未核实的性能条件');
+  expect(safeConditionLabel('必须 240 帧以上', '未核实的性能条件')).toBe('未核实的性能条件');
+});
+
 it.each([
   '配置达标不代表实测帧率或画质。',
   '筛选只核验配置门槛，不保证画质、帧率或流畅度。',
   '仅核验配置是否达标，不保证画质或帧率。',
-])('S04 C4 provides an actionable rewrite for a literal blacklist match in a disclaimer: %s', disclaimer => {
+])('S04 C4 放行免责说明，仍拦截同一张卡片里的另一条帧率承诺：%s', disclaimer => {
   const input = proposal();
   input.response.recommendation_batch = null;
   input.response.response_kind = 'unable_to_recommend';
@@ -297,12 +340,6 @@ it.each([
     reason_category: 'out_of_scope', title: '只能核验最低配置', explanation: '本地未收录该游戏的推荐配置。',
     next_steps: [disclaimer],
   };
-  const gate = runPublishGate(input);
-  const rejection = gate.violations.find(v => v.code === 'PROHIBITED_MARKETING_OR_FPS');
-  expect(gate.passed).toBe(false);
-  expect(rejection?.message).toContain('带否定词');
-  const replacement = rejection!.message.match(/可直接写“([^”]+)”/)![1]!;
-  input.response.unable_to_recommend.next_steps = [replacement];
   expect(runPublishGate(input).passed).toBe(true);
   input.response.unable_to_recommend.next_steps.push('这款能保证60帧。');
   rejected(input, 'C4', 'PROHIBITED_MARKETING_OR_FPS');

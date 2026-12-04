@@ -66,7 +66,10 @@ function classify(rt: TurnRuntime, parsed: ParsedTurnOutput): Intent {
       if (parsed.intents.includes('compare_current_batch')) return { kind: 'comparison', ids: target.sku_ids, hint: '' };
       return { kind: 'qa', ids: target.sku_ids, hint: '仅引用当前批的已核实配置及来源。' };
     }
-    if (target.kind === 'single_sku_fallback') return { kind: 'qa', ids: [target.sku_id], hint: '仅分析所指单款。' };
+    if (target.kind === 'single_sku_fallback') return { kind: 'qa', ids: [target.sku_id],
+      hint: '仅分析所指单款。单品追问直接回答用户所问。用户要求比较时，若当前批次仅有一款，先说明这一点，不补其他机型或生成对比表。'
+        + '结合该款实际历史参考价说明与用户预算的差额，并说明已核验的游戏档位和适配结果。根据已知配置分别指出至少一项优点和一项实际限制或取舍，解释对选购的影响，例如重量带来的携带负担或硬盘容量对安装空间的限制。'
+        + '只引用已有事实，不推测帧率、续航或散热，不能用通用实测免责声明代替具体限制。' };
     return { kind: 'qa', ids: [], hint: '只能比较当前批次内明确指定的机型，不能替换或补足。' };
   }
   return { kind: 'qa', ids: [], hint: preserved ? '当前选购条件与展示结果保持有效。' : '' };

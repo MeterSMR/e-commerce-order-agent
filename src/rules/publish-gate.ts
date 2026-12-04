@@ -12,19 +12,36 @@ export interface PublishGateResult {
 export const C4_BANNED_PATTERNS: Array<{ code: string; regex: RegExp; skipWhenAllowUrls?: boolean }> = [
   { code: 'INTERNAL_CODE', regex: /\b(PASS|FAIL|UNKNOWN|R0[1-4]|H0[1-9]|H1[0-2]|GAME-0[1-4]|ZOL-\d+)\b/i },
   { code: 'INTERNAL_BENCHMARK_FIELD', regex: /\b(cpu_mark|g3d_mark|cpu_matched_name|gpu_matched_name|pc114_laptop|passmark_desktop|desktop_dgpu|laptop_dgpu|requirement_revision|session_epoch)\b/i },
-  { code: 'PROHIBITED_MARKETING_OR_FPS', regex: /(实时价|实时成交价|当前最低价|全市场最优|全网最优|绝对最好|性价比极高|保证.{0,6}帧|稳[定住]?.{0,4}\d+\s*帧|实测帧率)/i },
+  { code: 'PROHIBITED_MARKETING_OR_FPS', regex: /全市场最优|全网最优|绝对最好|性价比极高|性能很强/ },
   { code: 'SECRET_OR_STACK', regex: /(sk-[a-zA-Z0-9_-]{10,}|OPENAI_API_KEY|Error:\s+at\s+)/ },
   { code: 'UNREQUESTED_URL', regex: /https?:\/\/\S+/i, skipWhenAllowUrls: true },
 ];
 
-// Summaries also appear on error responses that follow a rejected draft.
-export function safeConditionLabel(label: string, fallback: string): string {
-  return C4_BANNED_PATTERNS.some(p => p.regex.test(label)) ? fallback : label;
+// Check every starting position, including a second claim nested inside “保证…帧”.
+const priceOrPerformanceClaim = /(?=实时成交价|实时价|当前最低价|保证.{0,6}(?:帧|FPS)|稳[定住]?.{0,4}\d+\s*(?:帧|FPS)|实测帧率|高画质.{0,4}(?:流畅|畅玩))/gi;
+const clauseBoundary = /[，,。.!！?？；;：:\n\r]|但是|不过|但|仍然|依然|却/;
+// Only allow words that link the denial to this claim. An unrelated negative
+// elsewhere in the clause (e.g. “不是顶配也能稳60帧”) cannot excuse it.
+const denial = /(?:不代表|不意味着|不等于|并非|不是|无法|不能|难以|不保证|不承诺|没有|不作为?|并不|非|无|不)\s*(?:(?:据此|验证|核验|确认|判断|证明|提供|承诺|保证|达到|实现|是否|能否|能够|可以|一定|实际|就?[能会]|(?:该款|这款|该机|游戏[中内]?|实战中|下单时)的?|《[^《》]{1,20}》)\s*)*$/;
+const reversedDenial = /(?:非|不是|不等于|不代表|不意味着|没有|不能|无法|难以|不得|不可能|不)\s*$/;
+
+function hasUnqualifiedClaim(text: string): boolean {
+  for (const hit of text.matchAll(priceOrPerformanceClaim)) {
+    const prefix = text.slice(0, hit.index).split(clauseBoundary).pop()!;
+    const negation = denial.exec(prefix);
+    if (!negation || reversedDenial.test(prefix.slice(0, negation.index))) return true;
+  }
+  return false;
 }
 
-// The blacklist also matches literal wording inside denials. Give the writer a
-// usable paraphrase on correction instead of repeatedly returning an opaque code.
-const performanceFeedback = '请删除命中的性能承诺或营销词，包括引用用户要求和带否定词的表述。需要说明核验边界时可直接写“这里只核验已收录的配置档位，无法验证实际画质和运行表现。”如还需确认，只问是否接受按已收录档位核验。';
+// Raw user labels also appear on error responses; never quote a restricted
+// claim in the summary, even if its wording would be safe in an explanation.
+export function safeConditionLabel(label: string, fallback: string): string {
+  return C4_BANNED_PATTERNS.some(p => p.regex.test(label)) || label.search(priceOrPerformanceClaim) >= 0 || /帧|FPS/i.test(label)
+    ? fallback : label;
+}
+
+const performanceFeedback = '请只改写违规的营销词、价格或画质帧率承诺，保留针对该问题的已核实事实和具体限制。涉及无法核验的表现或实时价格时，明确说明核验边界。';
 
 export const C3_CARD_NO_SCORE_REGEX = /性能分|PassMark|G3D/i;
 
@@ -167,7 +184,7 @@ export function runPublishGate(input: GateInput): PublishGateResult {
         fail('C4', code, code === 'PROHIBITED_MARKETING_OR_FPS' ? performanceFeedback : '用户文案包含受限表述：' + code);
       }
     }
-    if (/高画质.{0,4}(流畅|畅玩)|保证.{0,6}FPS|稳[定住]?.{0,4}\d+\s*FPS|性能很强/i.test(text)) {
+    if (hasUnqualifiedClaim(text)) {
       fail('C4', 'PROHIBITED_MARKETING_OR_FPS', performanceFeedback);
     }
     if (/reasoning_content|chain.of.thought|隐藏思维链|^\s*at\s+\S+\s+\(.+:\d+:\d+\)/im.test(text)) fail('C4', 'SECRET_OR_STACK', '不可披露内部运行信息');
