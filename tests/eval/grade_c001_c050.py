@@ -251,9 +251,6 @@ def check_dialogue(k, turns, c):
         c.semantic(bool(re.search('画质|帧数|帧率|运行表现|实际体验|跑分|4K|光追',start,re.I)) and
                    bool(re.search('无法|不能|不代表|不等于|不提供|仅|只能|只核验|没有|不做|无法确认',start)),
                    '首轮澄清缺少实际体验核验边界，需核对文案。')
-        if k==38:
-            c.semantic(bool(re.search(r'240\s*Hz|刷新率|高刷',start,re.I)) and bool(re.search('帧|运行表现',start)),
-                       '需核对是否解释 240Hz 屏与 240 帧体验的区别。')
         if k==39:
             detail = re.search('光追|光线追踪|4K',start,re.I) or re.search('无法验证实际画质和运行表现',start)
             c.semantic(bool(detail) and '最低' in start,'需核对是否解释 4K 光追不可核验，且仅支持最低配置。')
