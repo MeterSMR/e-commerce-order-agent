@@ -11,8 +11,13 @@ function checkOs(specs: ProductItem['specs']): DimensionCheckResult {
   if (specs.os_family === 'macos' || specs.os_family === 'harmonyos' || specs.os_64bit === false) {
     return { status: 'FAIL', reason: '不是受支持的 64 位 Windows 系统' };
   }
-  if (specs.os_family === 'other' || specs.os_64bit !== true) {
-    return { status: 'UNKNOWN', reason: '无法确认 Windows 版本或系统是否为 64 位' };
+  if (specs.os_family === 'other') {
+    const reason = specs.os_64bit === true ? '无法确认 Windows 版本' : '无法确认 Windows 版本及系统是否为 64 位';
+    return { status: 'UNKNOWN', reason };
+  }
+  if (specs.os_64bit !== true) {
+    const version = specs.os_family === 'windows_10' ? 'Windows 10' : 'Windows 11';
+    return { status: 'UNKNOWN', reason: `已标注 ${version}，仅无法确认系统是否为 64 位` };
   }
   return { status: 'PASS', reason: '符合 Windows 10 / 11 64 位要求' };
 }

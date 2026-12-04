@@ -51,11 +51,27 @@ it.each([[null, 11000], [0, 100], [12500, 12000], [1000, null], [NaN, 1000]])(
 it('T-L1-05/06 U05/U07 distinguishes an unknown Windows bitness from an impossible price', () => {
   const q = evaluateCatalogQualification(products, needs(max(5000), 'GAME-02'), tiers, games);
   expect(q).toMatchObject({ qualifiedSkuIds: [], unknownCandidateSkuIds: ['ZOL-1295682'], zeroCandidateCategory: 'insufficient_evidence' });
+  const thinkPad = product('1295682');
+  expect(thinkPad.specs).toMatchObject({ os_family: 'windows_10', os_64bit: null });
   for (const key of ['GAME-02:min', 'GAME-02:rec']) {
-    expect(evaluateSingleGameSuitability(product('1295682'), tiers.get(key)!)).toMatchObject({ overall: 'UNKNOWN', unknown_dimensions: ['os'] });
+    expect(evaluateSingleGameSuitability(thinkPad, tiers.get(key)!)).toMatchObject({
+      overall: 'UNKNOWN', fail_dimensions: [], unknown_dimensions: ['os'],
+      dimensions: { os: { status: 'UNKNOWN', reason: '已标注 Windows 10，仅无法确认系统是否为 64 位' } },
+    });
   }
   expect(evaluateCatalogQualification(products, needs(max(4000), 'GAME-04'), tiers, games))
     .toMatchObject({ qualifiedSkuIds: [], unknownCandidateSkuIds: [], zeroCandidateCategory: 'no_match' });
+});
+
+it.each([
+  ['other', true, '无法确认 Windows 版本'],
+  ['other', null, '无法确认 Windows 版本及系统是否为 64 位'],
+  ['windows_11', null, '已标注 Windows 11，仅无法确认系统是否为 64 位'],
+] as const)('C053/C054/C056 按证据解释系统未知项（%s，64 位为 %s）', (family, bitness, reason) => {
+  const sku = product('1295682');
+  const specs = { ...sku.specs, os_raw: family === 'windows_11' ? 'Windows 11' : null, os_family: family, os_64bit: bitness };
+  expect(evaluateSingleGameSuitability({ ...sku, specs }, tiers.get('GAME-02:min')!).dimensions.os)
+    .toEqual({ status: 'UNKNOWN', reason });
 });
 
 it('T-L1-07 U02 blocks target overrun pending consent and preserves all possible candidates', () => {
