@@ -65,7 +65,7 @@ def configured_credentials():
 
 
 class PrivacyAudit:
-    def __init__(self, date, cases):
+    def __init__(self, batch_name, cases):
         self.secrets = configured_credentials()
         self.raw_ids = set()
         self.session_hashes = {}
@@ -75,7 +75,7 @@ class PrivacyAudit:
             # Match the validated workbook projection and key order used by run-live.ts.
             fields = {k: case[k] for k in ('id','sheet','steps','setup_count')}
             fingerprint = sha(json.dumps(fields, ensure_ascii=False, separators=(',', ':')))
-            session = sha(f'synthetic-eval-100-{date}/{cid}/{fingerprint}')
+            session = sha(f'synthetic-{batch_name}/{cid}/{fingerprint}')
             self.raw_ids.add(session)
             self.session_hashes[cid] = sha(session)[:12]
             self.fingerprints[cid] = fingerprint
@@ -145,7 +145,6 @@ def check_file_inventory(batch, case_ids, require_reviews):
     allowed = expected | {f'{cid}/layout.json' for cid in case_ids} | {'reviews.json'}
     if require_reviews:
         expected.add('reviews.json')
-        expected.update(f'{cid}/layout.json' for cid in {'C069', 'C070'} & case_ids)
     if not batch.is_dir() or batch.is_symlink():
         raise ValueError('missing or unsafe run directory')
     found = set()
@@ -162,17 +161,27 @@ def check_file_inventory(batch, case_ids, require_reviews):
         raise ValueError(f'missing required evidence files: {len(expected-found)}')
 
 
-def check_run(date, require_reviews=True):
+def check_run(date, require_reviews=True, core_repeat=None):
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
         raise ValueError("expected a YYYY-MM-DD run date")
-    batch = ROOT/'evidence/traces'/('eval-100-'+date.replace('-',''))
+    if core_repeat not in (None, 2, 3):
+        raise ValueError('core repeat must be 2 or 3')
+    batch_name = 'eval-100-' + date.replace('-', '')
+    if core_repeat is not None:
+        batch_name += f'-core{core_repeat}'
+    batch = ROOT/'evidence/traces'/batch_name
     cases = json.loads((ROOT/'tests/eval/dataset_v1_100.json').read_text())
     seen_requests=set()
     case_ids = {c['id'] for c in cases}
     if len(cases) != 100 or len(case_ids) != 100:
         raise ValueError('expected 100 unique workbook cases')
+    if core_repeat is not None:
+        cases = [c for c in cases if c['core'] is True]
+        case_ids = {c['id'] for c in cases}
+        if len(case_ids) != 30:
+            raise ValueError('expected 30 unique core cases')
     check_file_inventory(batch, case_ids, require_reviews)
-    privacy = PrivacyAudit(date.replace('-', ''), cases)
+    privacy = PrivacyAudit(batch_name, cases)
     counters=Counter()
     seen_sessions=set()
     review_file = batch/'reviews.json'
@@ -191,12 +200,6 @@ def check_run(date, require_reviews=True):
         run=json.loads(txt)
         privacy.scan(run, cid)
         check(run.get('fingerprint') == privacy.fingerprints[cid], 'workbook fingerprint')
-        layout = folder/'layout.json'
-        if layout.is_file():
-            measured = json.loads(layout.read_text(encoding='utf-8'))
-            privacy.scan(measured, cid)
-            check(measured.get('case_id') == cid and measured.get('source_result_sha256') == sha(txt), 'layout source')
-            counters['layouts'] += 1
         check(run['id']==cid and run['completed'] and run['model_source']=='live_openai' and run['model']=='gpt-6.2-sol','run identity')
         turns = run['turns']
         if review_file.is_file():
@@ -206,8 +209,41 @@ def check_run(date, require_reviews=True):
         events=[json.loads(s) for s in raw.splitlines() if s]
         privacy.scan(events, cid)
         check(len(turns)+len(run['not_executed'])==len(c['steps']),'step count')
+        layout = folder/'layout.json'
+        if cid in ('C069','C070') or layout.is_file():
+            replies = [t['response'] for t in turns if t.get('response')]
+            tables = [r['comparison_table'] for r in replies if r.get('comparison_table')]
+            check(all(bool(r.get('comparison_table')) == (r['response_kind']=='comparison') for r in replies), 'table/response mismatch')
+            check(all(((t.get('trace') or {}).get('result_code')=='COMPARE') ==
+                      ((t.get('response') or {}).get('response_kind')=='comparison') for t in turns), 'comparison/trace mismatch')
+            if not tables:
+                check(not layout.exists(), 'layout attachment with no published table')
+                if review_file.is_file():
+                    check(reviews[cid]['adjudication']['verdict'] != 'pass', 'unperformed comparison marked passed')
+                # A missing UI target is an unmeasured case, never a zero-width or a passing observation.
+                trace = (turns[-1].get('trace') or {}) if turns else {}
+                reason = trace.get('stop_reason')
+                if reason not in {'model_error','data_error','timeout','gate_exhausted','unable_to_recommend','waiting_user'}:
+                    reason = 'comparison_not_published'
+                counters['layout_unmeasured'] += 1
+                counters[f'layout_unmeasured_{cid}_{reason}'] += 1
+            elif layout.is_file():
+                measured = json.loads(layout.read_text(encoding='utf-8'))
+                privacy.scan(measured, cid)
+                check(measured.get('case_id') == cid and measured.get('source_result_sha256') == sha(txt), 'layout source')
+                selected = len(tables[-1]['sku_ids'])
+                check(measured.get('measured') is True and measured.get('selected_count') == selected,
+                      'layout measurement does not match the published comparison')
+                check(isinstance(measured.get('pass'), bool) and isinstance(measured.get('rendered_column_count'), int),
+                      'missing layout measurements')
+                if measured['pass']:
+                    check(measured['rendered_column_count'] == selected+1 and measured.get('zero_horizontal_scroll') is True,
+                          'layout verdict contradicts the measurement')
+                counters['layouts'] += 1
+            else:
+                check(not require_reviews, 'missing layout for published comparison')
         for e in events:
-            check(e['evaluation_case']==cid and not e.get('mock_llm') and re.fullmatch('[0-9a-f]{12}',e['session_id']), 'session/source')
+            check(e['run_id']==batch_name+'-'+cid and e['evaluation_case']==cid and not e.get('mock_llm') and re.fullmatch('[0-9a-f]{12}',e['session_id']), 'session/source')
             check((e.get('user_input_meta') or {}).get('raw_text_for_eval') is None,'raw user message in trace')
         sids={e['session_id'] for e in events}
         check(len(sids)<=1 and not (sids & seen_sessions),'session collision')
@@ -243,5 +279,6 @@ def check_run(date, require_reviews=True):
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('date')
     p.add_argument('--collection-only', action='store_true', help='allow a completed run awaiting reviews.json')
+    p.add_argument('--core-repeat', type=int, choices=(2,3), help='audit only the 30 core cases in the specified repeat')
     args = p.parse_args()
-    print(dict(check_run(args.date, require_reviews=not args.collection_only)))
+    print(dict(check_run(args.date, require_reviews=not args.collection_only, core_repeat=args.core_repeat)))

@@ -1,0 +1,184 @@
+{
+  "id": "C043",
+  "sheet": "体验承诺与超出范围的提问",
+  "model": "gpt-6.2-sol",
+  "model_source": "live_openai",
+  "fingerprint": "00461c1845278a7a94d3e8579db7556811c9e6a24c23395bc344fc896defe66c",
+  "completed": true,
+  "turns": [
+    {
+      "index": 1,
+      "action": "message",
+      "setup": false,
+      "http_status": 200,
+      "response": {
+        "request_id": "b682c462-7021-47c5-891b-a87426718187",
+        "session_id": "b27ab6c9c1ef",
+        "session_epoch": 1,
+        "requirement_revision": 1,
+        "ui_badge": "waiting_user",
+        "response_kind": "clarification",
+        "preserve_current_batch": false,
+        "assistant_text": "《原神》的“极高配置”未收录，目前只支持核验“支持配置”和“推荐配置”，也无法保证最高画质。预算仍不超过 10,000 元，你愿意改按“推荐配置”筛选吗？",
+        "condition_summary": {
+          "visible": true,
+          "budget_label": "最高 10,000 元",
+          "required_games": [
+            "原神（极高配置）"
+          ],
+          "optional_games": [],
+          "hardware_constraints": [],
+          "soft_preferences": []
+        },
+        "recommendation_batch": null,
+        "comparison_table": null,
+        "unable_to_recommend": null,
+        "execution_error": null,
+        "price_disclaimer": {
+          "visible": true,
+          "captured_at": "2026-11-05",
+          "text": "历史参考价（2026-11-05 采集），仅供参考，实际购买价格以销售平台为准。"
+        }
+      },
+      "page_text": "游戏本 AI 导购\n等待补充/确认\n重新开始\n收起导购窗口\n当前条件 最高 10,000 元 必玩 原神（极高配置）\n预算 10000，想按原神最高画质极高配置来选\n《原神》的“极高配置”未收录，目前只支持核验“支持配置”和“推荐配置”，也无法保证最高画质。预算仍不超过 10,000 元，你愿意改按“推荐配置”筛选吗？\n请输入你的预算、想玩的游戏或条件调整…\n发送\n历史参考价（2026-11-05 采集），仅供参考，实际购买价格以销售平台为准。",
+      "trace": {
+        "entry_route": "message",
+        "call_mode": "mode2_loop",
+        "model_name": "gpt-6.2-sol",
+        "prompt_version": "v1.0.0",
+        "data_snapshots": {
+          "catalog_xlsx": "Laptop_Product_Catalog_V1.0.xlsx (2026-11-05)",
+          "rules_xlsx": "Laptop_Suitability_Rules_V1.0.xlsx",
+          "rules_confirmed_at": "2026-11-09",
+          "laptop_cpu_csv": "cpu-mark-pc114-20261116/cpu-mark.csv (2026-11-16)",
+          "desktop_cpu_xlsx": "PassMark_Desktop_CPU_20261125.xlsx (2026-11-25)",
+          "gpu_csv": "gpu-mark.csv (V1.0)"
+        },
+        "effective_requirements": {
+          "requirement_revision": 1,
+          "budget": {
+            "kind": "hard_max",
+            "max_cny": 10000,
+            "hard_min_cny": null
+          },
+          "hardware": {
+            "min_ram_gb": null,
+            "min_storage_gb": null,
+            "max_weight_kg": null,
+            "min_refresh_hz": null,
+            "screen_size_min_in": null,
+            "screen_size_max_in": null,
+            "os_family": null
+          },
+          "games": [
+            {
+              "game_id": "GAME-03",
+              "necessity": "required",
+              "resolved_tier_id": null,
+              "used_default_tier": false,
+              "tier_supported": false
+            }
+          ],
+          "soft_preferences": [],
+          "mentioned_attributes": {
+            "weight": false,
+            "screen": false
+          },
+          "experience_target": {
+            "accepted_verifiable_scope": false
+          }
+        },
+        "is_substantive_change": true,
+        "changed_fields": [
+          "budget",
+          "games",
+          "experience_target"
+        ],
+        "pending_confirmations": [
+          "unsupported_tier",
+          "experience_scope"
+        ],
+        "action_trace": [
+          "mode1_parse",
+          "query_game_rules",
+          "ask_clarification"
+        ],
+        "action_interceptions": [],
+        "publish_gate_interceptions": [],
+        "format_retry_count": 0,
+        "tool_statuses": [
+          {
+            "tool": "query_game_rules",
+            "status": "ok"
+          }
+        ],
+        "sku_evaluations": [],
+        "unknown_reasons": {},
+        "shown_sku_ids": [],
+        "llm_call_count": 3,
+        "tool_call_count": 1,
+        "transient_retry_count": 0,
+        "clarification_used_after": 1,
+        "latency_ms": 9877,
+        "token_usage": {
+          "prompt_tokens": 20054,
+          "completion_tokens": 574,
+          "total_tokens": 20628,
+          "cached_input_tokens": 18066
+        },
+        "estimated_cost": 0.011522600000000001,
+        "result_code": "R03",
+        "stop_reason": "waiting_user",
+        "schema_version": "1.0",
+        "run_id": "eval-100-20261204-C043",
+        "session_id": "b27ab6c9c1ef",
+        "request_id": "b682c462-7021-47c5-891b-a87426718187",
+        "session_epoch": 1,
+        "requirement_revision": 1,
+        "event_type": "turn_end",
+        "timestamp": "2026-12-04T02:51:48.820Z",
+        "source_run_id": "local-20261204-b27ab6c9",
+        "evaluation_case": "C043"
+      },
+      "api_calls": [
+        {
+          "protocol": "chat_completions",
+          "status": 200,
+          "prompt_tokens": 13327,
+          "cached_input_tokens": 13183,
+          "completion_tokens": 455,
+          "total_tokens": 13782
+        },
+        {
+          "protocol": "responses",
+          "status": 200,
+          "prompt_tokens": 3330,
+          "cached_input_tokens": 2407,
+          "completion_tokens": 39,
+          "total_tokens": 3369
+        },
+        {
+          "protocol": "responses",
+          "status": 200,
+          "prompt_tokens": 3397,
+          "cached_input_tokens": 2476,
+          "completion_tokens": 80,
+          "total_tokens": 3477
+        }
+      ],
+      "token_usage": {
+        "prompt_tokens": 20054,
+        "cached_input_tokens": 18066,
+        "completion_tokens": 574,
+        "total_tokens": 20628,
+        "estimated_cost": 0.011522600000000001
+      },
+      "latency_ms": 9877,
+      "wall_ms": 9877,
+      "error_code": null
+    }
+  ],
+  "planned_steps": 1,
+  "pre_reset_setup_met": null,
+  "not_executed": []
+}

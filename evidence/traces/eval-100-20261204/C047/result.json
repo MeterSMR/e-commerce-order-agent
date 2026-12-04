@@ -1,0 +1,149 @@
+{
+  "id": "C047",
+  "sheet": "体验承诺与超出范围的提问",
+  "model": "gpt-6.2-sol",
+  "model_source": "live_openai",
+  "fingerprint": "b9e1485623100dbf9c391fd26d4f8590723be09ab8dfd0bd7ecfa4f9e90f55b9",
+  "completed": true,
+  "turns": [
+    {
+      "index": 1,
+      "action": "message",
+      "setup": false,
+      "http_status": 200,
+      "response": {
+        "request_id": "3da802eb-8029-4361-8bdd-0a5eafdcf9f1",
+        "session_id": "50487c93fbdd",
+        "session_epoch": 1,
+        "requirement_revision": 0,
+        "ui_badge": "idle",
+        "response_kind": "qa_answer",
+        "preserve_current_batch": false,
+        "assistant_text": "RTX 5060 与 RTX 5070 的架构区别和 DLSS 4 的用途，不在本导购的服务范围内。选购游戏本时，你可以告诉我预算，并从《英雄联盟》《无畏契约》《原神》《黑神话：悟空》中选择想玩的游戏，我可以按已收录的配置档位核验机型。",
+        "condition_summary": {
+          "visible": true,
+          "budget_label": null,
+          "required_games": [],
+          "optional_games": [],
+          "hardware_constraints": [],
+          "soft_preferences": []
+        },
+        "recommendation_batch": null,
+        "comparison_table": null,
+        "unable_to_recommend": null,
+        "execution_error": null,
+        "price_disclaimer": {
+          "visible": true,
+          "captured_at": "2026-11-05",
+          "text": "历史参考价（2026-11-05 采集），仅供参考，实际购买价格以销售平台为准。"
+        }
+      },
+      "page_text": "游戏本 AI 导购\n重新开始\n收起导购窗口\n当前条件 等待补充\n给我科普一下 RTX 5060 和 RTX 5070 架构区别、DLSS 4 有啥用？\nRTX 5060 与 RTX 5070 的架构区别和 DLSS 4 的用途，不在本导购的服务范围内。选购游戏本时，你可以告诉我预算，并从《英雄联盟》《无畏契约》《原神》《黑神话：悟空》中选择想玩的游戏，我可以按已收录的配置档位核验机型。\n请输入你的预算、想玩的游戏或条件调整…\n发送\n历史参考价（2026-11-05 采集），仅供参考，实际购买价格以销售平台为准。",
+      "trace": {
+        "entry_route": "message",
+        "call_mode": "mode2_loop",
+        "model_name": "gpt-6.2-sol",
+        "prompt_version": "v1.0.0",
+        "data_snapshots": {
+          "catalog_xlsx": "Laptop_Product_Catalog_V1.0.xlsx (2026-11-05)",
+          "rules_xlsx": "Laptop_Suitability_Rules_V1.0.xlsx",
+          "rules_confirmed_at": "2026-11-09",
+          "laptop_cpu_csv": "cpu-mark-pc114-20261116/cpu-mark.csv (2026-11-16)",
+          "desktop_cpu_xlsx": "PassMark_Desktop_CPU_20261125.xlsx (2026-11-25)",
+          "gpu_csv": "gpu-mark.csv (V1.0)"
+        },
+        "effective_requirements": {
+          "requirement_revision": 0,
+          "budget": {
+            "kind": "none"
+          },
+          "hardware": {
+            "min_ram_gb": null,
+            "min_storage_gb": null,
+            "max_weight_kg": null,
+            "min_refresh_hz": null,
+            "screen_size_min_in": null,
+            "screen_size_max_in": null,
+            "os_family": null
+          },
+          "games": [],
+          "soft_preferences": [],
+          "mentioned_attributes": {
+            "weight": false,
+            "screen": false
+          },
+          "experience_target": null
+        },
+        "is_substantive_change": false,
+        "changed_fields": [],
+        "pending_confirmations": [],
+        "action_trace": [
+          "mode1_parse",
+          "submit_reply"
+        ],
+        "action_interceptions": [],
+        "publish_gate_interceptions": [],
+        "format_retry_count": 0,
+        "tool_statuses": [],
+        "sku_evaluations": [],
+        "unknown_reasons": {},
+        "shown_sku_ids": [],
+        "llm_call_count": 2,
+        "tool_call_count": 0,
+        "transient_retry_count": 0,
+        "clarification_used_after": 0,
+        "latency_ms": 8588,
+        "token_usage": {
+          "prompt_tokens": 16530,
+          "completion_tokens": 542,
+          "total_tokens": 17072,
+          "cached_input_tokens": 15481
+        },
+        "estimated_cost": 0.0090661,
+        "result_code": "QA",
+        "stop_reason": "completed",
+        "schema_version": "1.0",
+        "run_id": "eval-100-20261204-C047",
+        "session_id": "50487c93fbdd",
+        "request_id": "3da802eb-8029-4361-8bdd-0a5eafdcf9f1",
+        "session_epoch": 1,
+        "requirement_revision": 0,
+        "event_type": "turn_end",
+        "timestamp": "2026-12-04T02:52:02.913Z",
+        "source_run_id": "local-20261204-50487c93",
+        "evaluation_case": "C047"
+      },
+      "api_calls": [
+        {
+          "protocol": "chat_completions",
+          "status": 200,
+          "prompt_tokens": 13337,
+          "cached_input_tokens": 13183,
+          "completion_tokens": 420,
+          "total_tokens": 13757
+        },
+        {
+          "protocol": "responses",
+          "status": 200,
+          "prompt_tokens": 3193,
+          "cached_input_tokens": 2298,
+          "completion_tokens": 122,
+          "total_tokens": 3315
+        }
+      ],
+      "token_usage": {
+        "prompt_tokens": 16530,
+        "cached_input_tokens": 15481,
+        "completion_tokens": 542,
+        "total_tokens": 17072,
+        "estimated_cost": 0.0090661
+      },
+      "latency_ms": 8588,
+      "wall_ms": 8588,
+      "error_code": null
+    }
+  ],
+  "planned_steps": 1,
+  "pre_reset_setup_met": null,
+  "not_executed": []
+}

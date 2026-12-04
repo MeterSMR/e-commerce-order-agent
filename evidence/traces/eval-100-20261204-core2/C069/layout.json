@@ -1,0 +1,39 @@
+{
+  "case_id": "C069",
+  "source": "保存的真实回合响应，通过路由拦截重放到产品页面",
+  "source_result_sha256": "32a4416b82f247962d4614577eefb376ad29609d4fe3e08632ad37e2b265d852",
+  "model_calls_during_replay": 0,
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "measured": true,
+  "selected_count": 2,
+  "rendered_column_count": 3,
+  "panel": {
+    "clientWidth": 918,
+    "scrollWidth": 918,
+    "boundingWidth": 920
+  },
+  "table": {
+    "clientWidth": 871,
+    "scrollWidth": 871,
+    "boundingWidth": 871
+  },
+  "comparison_container": {
+    "clientWidth": 871,
+    "scrollWidth": 871,
+    "boundingWidth": 871
+  },
+  "row_labels": [
+    "价格",
+    "处理器",
+    "显卡",
+    "内存",
+    "存储",
+    "主要不足",
+    "选择建议"
+  ],
+  "zero_horizontal_scroll": true,
+  "pass": true
+}

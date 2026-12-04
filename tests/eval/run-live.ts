@@ -20,7 +20,7 @@ const stepSchema = z.discriminatedUnion('action', [
   z.object({action: z.literal('load_more')}), z.object({action: z.literal('reset')}),
 ]);
 const caseSchema = z.object({
-  id: z.string().regex(/^C\d{3}$/), sheet: z.string(), steps: z.array(stepSchema).min(1), setup_count: z.number().int().nonnegative(),
+  id: z.string().regex(/^C\d{3}$/), sheet: z.string(), core: z.boolean(), steps: z.array(stepSchema).min(1), setup_count: z.number().int().nonnegative(),
 });
 type EvalCase = z.infer<typeof caseSchema>;
 type EvalStep = z.infer<typeof stepSchema>;
@@ -28,7 +28,9 @@ type ResetResponse = Pick<ChatTurnResponse, 'session_id'|'session_epoch'|'requir
 type PublicResponse = ChatTurnResponse | ResetResponse;
 type Actions = AgentTurnRequest | {action:'reset'; session_id:string; session_epoch:number};
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
-const fingerprint = (c: EvalCase) => hash(JSON.stringify(c));
+// Preserve the original workbook fingerprint when selecting a subset or resuming an older run.
+const fingerprint = ({id,sheet,steps,setup_count}: EvalCase) => hash(JSON.stringify({id,sheet,steps,setup_count}));
+const sessionId = (batch: string, id: string, source: string) => hash('synthetic-'+batch+'/'+id+'/'+source);
 
 function scrub<T>(data: T): T {
   const key = process.env.OPENAI_API_KEY;
@@ -105,7 +107,8 @@ async function perform(c: EvalCase,index:number,request:Actions,deps:HarnessDeps
   const wall = Math.round(performance.now() - start);
   const anon = hash(request.session_id).slice(0,12);
   const publicEvents:TraceEvent[] = events.map(event => ({...event, run_id:batch+'-'+c.id, source_run_id:event.run_id, evaluation_case:c.id}));
-  if (publicEvents.some(e => e.session_id !== anon || e.mock_llm)) throw new Error(c.id + ' 会话关联或模型来源错误');
+  if (publicEvents.some(e => e.session_id !== anon || e.mock_llm ||
+      (e.user_input_meta as Record<string,unknown> | undefined)?.raw_text_for_eval != null)) throw new Error(c.id + ' 会话、模型来源或 Trace 脱敏校验失败');
   const raw = result.body;
   let response: PublicResponse | null = null;
   if ('response_kind' in raw) {
@@ -156,6 +159,8 @@ interface Result {
 async function verifyResult(c:EvalCase,dir:string):Promise<Result | undefined> {
   const r = await readOptional<Result>(path.join(dir,'result.json'));
   if (!r) return undefined;
+  const batch = path.basename(path.dirname(dir));
+  const anon = hash(sessionId(batch,c.id,fingerprint(c))).slice(0,12);
   const message = c.id + ' 存档不完整或数据集不匹配；已阻止自动重复调用';
   if (r.id !== c.id || !r.completed || r.model_source !== 'live_openai' || r.model !== 'gpt-6.2-sol' ||
       r.fingerprint !== fingerprint(c) || r.planned_steps !== c.steps.length || !Array.isArray(r.turns) ||
@@ -164,11 +169,11 @@ async function verifyResult(c:EvalCase,dir:string):Promise<Result | undefined> {
   const events = lines.map(line => JSON.parse(line) as TraceEvent);
   for (const [i,t] of r.turns.entries()) {
     if (t.index !== i+1 || t.action !== c.steps[i]!.action || !Array.isArray(t.api_calls)) throw new Error(message);
-    if (t.response && (!t.page_text || t.trace?.model_name !== r.model ||
+    if (t.response && (!t.page_text || t.response.session_id !== anon || t.trace?.model_name !== r.model ||
         events.filter(e=>e.event_type==='turn_end' && e.request_id===t.trace?.request_id && e.session_id===t.response?.session_id).length!==1)) throw new Error(message);
   }
   if (JSON.stringify(scrub(r))!==JSON.stringify(r) || events.some(e =>
-    !/^[a-f0-9]{12}$/.test(e.session_id) || e.mock_llm ||
+    e.session_id !== anon || e.evaluation_case !== c.id || e.run_id !== batch+'-'+c.id || e.mock_llm ||
     (e.user_input_meta as Record<string,unknown> | undefined)?.raw_text_for_eval != null ||
     JSON.stringify(scrub(e)) !== JSON.stringify(e))) throw new Error(c.id+' 隐私审查失败');
   return r;
@@ -179,7 +184,7 @@ async function runCase(c:EvalCase, batch:string) {
   await mkdir(dir, {recursive:true});
   if (await verifyResult(c,dir)) { console.log(c.id+' 已有完整记录'); return; }
   const source = fingerprint(c);
-  const sid = hash('synthetic-'+batch+'/'+c.id+'/'+source);
+  const sid = sessionId(batch,c.id,source);
   const events:TraceEvent[] = [];
   const deps = {...defaultDependencies(), store:new SessionStore(), trace:{write:async (e:TraceEvent[])=>{events.push(...e);}}};
   const view = new PageTextView();
@@ -230,31 +235,37 @@ async function runCase(c:EvalCase, batch:string) {
 
 export async function main(args:string[]) {
   const { values, tokens } = parseArgs({ args, tokens:true, options:{
-    pilot:{type:'boolean'}, all:{type:'boolean'}, date:{type:'string'},
+    pilot:{type:'boolean'}, all:{type:'boolean'}, 'core-repeat':{type:'string'}, date:{type:'string'},
   } });
-  if (Boolean(values.all) === Boolean(values.pilot) || tokens.length !== Object.keys(values).length)
-    throw new Error('请选择 --pilot 或 --all，可附加一次 --date YYYY-MM-DD');
+  const repeat = values['core-repeat'];
+  if ([values.all,values.pilot,repeat !== undefined].filter(Boolean).length !== 1 || tokens.length !== Object.keys(values).length ||
+      (repeat !== undefined && !['2','3'].includes(repeat))) {
+    throw new Error('请选择 --pilot、--all 或 --core-repeat 2|3，可附加一次 --date YYYY-MM-DD');
+  }
   const date = values.date ?? new Intl.DateTimeFormat('sv-SE', {
     timeZone:'Asia/Shanghai', year:'numeric', month:'2-digit', day:'2-digit',
   }).format(new Date());
   if (!z.string().date().safeParse(date).success) throw new Error('--date 需要有效的 YYYY-MM-DD 日历日期');
-  const batch = 'eval-100-'+date.replaceAll('-','');
+  const base = 'eval-100-'+date.replaceAll('-','');
+  const batch = repeat ? base+'-core'+repeat : base;
   loadEnvConfig(process.cwd());
   const env=getEnv();
   if (!env.OPENAI_API_KEY || env.OPENAI_MODEL!=='gpt-6.2-sol' || env.TRACE_INCLUDE_RAW_USER_TEXT) throw new Error('评测需要服务端密钥、gpt-6.2-sol 和默认脱敏设置');
   const cases=z.array(caseSchema).length(100).parse(JSON.parse(await readFile('tests/eval/dataset_v1_100.json','utf8')));
   if (cases.some((c,i)=>c.id!=='C'+String(i+1).padStart(3,'0'))) throw new Error('数据集编号不连续');
   const pilots=cases.filter(c=>PILOT.includes(c.id));
-  if (values.all) {
+  const core = cases.filter(c=>c.core);
+  if (core.length !== 30) throw new Error('数据集需包含 30 条核心用例');
+  if (!values.pilot) {
     for (const c of pilots) {
-      const r=await verifyResult(c,path.resolve('evidence/traces',batch,c.id));
+      const r=await verifyResult(c,path.resolve('evidence/traces',base,c.id));
       const t=r?.turns[0];
       if (!t?.response || !t.trace || !t.page_text || !t.api_calls.length ||
           !t.api_calls.every(call=>call.prompt_tokens!==null && call.cached_input_tokens!==null && call.completion_tokens!==null))
         throw new Error('试跑用例 '+c.id+' 的真实终态、页面或计费分项尚未核实');
     }
   }
-  const queue=values.pilot?pilots:cases;
+  const queue = values.pilot ? pilots : repeat ? core : cases;
   let next=0;
   await Promise.all(Array.from({length:3},async()=>{
     while(next<queue.length) await runCase(queue[next++]!,batch);
