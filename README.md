@@ -2,11 +2,11 @@
 
 面向消费电子电商购买前选购决策，帮助用户通过自然语言表达需求，在已接入的商品目录与用途适配依据范围内，获得可信候选并理解不同方案的取舍。
 
-> 当前状态：V1.0 核心需求与工程设计文档（`01 Project Brief`、`02 PRD`、`03 Agent Harness`、`04 Data & Tools`、`05 Evaluation`、`07 Spec`）均已完成初稿编写，当前处于待评审/修订状态；`data/` 下 5 份原始只读静态数据已通过 `scripts/audit_v1_data.py` 交叉体检。应用代码、离线 ETL 与自动化测试尚未实现，无应用实测结果。
+> V1.0 MVP 已实现本地目录导购、三模式 Agent、桌面侧边浮窗与自动化测试。工程文档保留原评审状态。独立的 Playwright 套件已在官方模型上完成三遍验收。
 
 ## 产品目标与核心能力
 
-优先服务于知道自身用途和大致预算、但缺乏硬件知识且尚未确定型号的消费者。V1.0 拟建立三项能力：
+优先服务于知道自身用途和大致预算、但缺乏硬件知识且尚未确定型号的消费者。V1.0 提供以下能力。
 
 | 能力 | 用户价值 |
 | --- | --- |
@@ -30,7 +30,9 @@
 | **[02 PRD](docs/02_PRD.md)** | **What：产品应该做什么？** | **4 款游戏范围、功能规则、侧边浮窗交互与验收标准（修订评审中）** |
 | [03 Agent Harness](docs/03_Agent_Harness.md) | How：Agent 如何实现？ | 交互分流、3 种调用模式、状态管理、发布四道检查与 System Prompt（修订评审中） |
 | [04 Data & Tools](docs/04_Data_Tools.md) | With What：依赖什么？ | 5 份只读源数据、2 份运行时 JSON、2 个只读工具与确定性规则（初稿待评审） |
-| [05 Evaluation](docs/05_Evaluation.md) | How Well：效果怎么样？ | 三层测试、指标分母、B01–B05 红线、U01–U12 / E01–E22 用例与 Trace 字段（初稿待评审） |
+| [05 Evaluation（PM 用）](docs/05_Evaluation.md) | How Well：产品效果达标吗？ | 结果分母规则、五个评测维度与门槛、五条一票否决红线（B01–B05）、两档跑法与 PM 12 项文案评审（初稿待评审） |
+| [05b Dev Verification（研发用）](docs/05b_Dev_Verification.md) | Verify：研发如何自检提测？ | 5 步前置检查、L1 规则单测（U01–U12）、L2 机制测试（H01–H12）、运行日志字段与复测规则（初稿待评审） |
+| [05c 100 条评测用例表（Excel）](docs/05c_Eval_Cases_100_V1.0.xlsx) | Cases：具体测哪些用户场景？ | 基于本地 28 款商品与 4 款游戏核验的 100 条结构化产品评测用例（6 个工作表，C001–C100，含 30 条核心用例） |
 | **[07 Spec](docs/07_Spec.md)** | **Build：如何直接敲代码？** | **依赖与目录、TS 接口、API 契约、OpenAI Schema、920px 浮窗规格、M1–M5 任务与 Codex 红线（初稿待评审）** |
 
 ## 目录导航
@@ -49,22 +51,44 @@
 | tests/ | 规则测试与 Agent 场景测试 |
 | evidence/ | 执行轨迹、研发记录、评测结果与演示证据 |
 
-以上代码与测试目录目前为占位，具体能力尚待实现。
+## 本地安装与启动
 
-## 当前工作顺序
+使用 Node.js 22.13 或更高版本、npm、Python 3.12。在仓库根目录运行以下命令。两份运行时 JSON 已随仓库提供，修改数据处理逻辑后可通过 ETL 重建。
 
-1. 阶段 1 文档（`01`–`05` 与 `07 Spec`）初稿均已就位，待最终评审签收。
-2. 研发编码按 [docs/07_Spec.md](docs/07_Spec.md) 第 6.3 节 `M1–M5` 里程碑与第 8 章门禁顺序推进，并与 [docs/06_Development_Plan.md](docs/06_Development_Plan.md) 阶段验收对齐。
-3. 每个里程碑完成后同步更新本文件能力状态、启动方式与 [evidence/development-log.md](evidence/development-log.md)，真实记录执行命令与测试输出。
+```bash
+npm ci
+npm run etl
+cp .env.example .env.local
+```
 
-技术基线已定为 Next.js（App Router）+ TypeScript + OpenAI 官方服务端 SDK（详见 [docs/07_Spec.md](docs/07_Spec.md)）；具体依赖版本在 M1 实际安装时验证并提交锁文件。目前尚未生成 `package.json` 或应用代码，不能执行 `npm run dev`。
+在 `.env.local` 填写 `OPENAI_API_KEY`。已有该文件时直接编辑即可。默认模型为 `gpt-6.2-sol`，默认协议为 `chat_completions`。官方 `gpt-6.2-sol` 在 Chat Completions 的可用推理档位拒绝原生函数工具，因此对该模型的行动决策直接使用 Responses，需求解析和文案撰写继续使用选定协议。使用自定义网关时，所有模式都遵循所选协议。用 `OPENAI_BASE_URL` 指定含 API 路径前缀的网关地址，支持 Responses 的端点可设置 `OPENAI_API_PROTOCOL=responses`。
 
-## 配置与安全
+```bash
+npm run dev
+```
 
-未来接入模型时参考 [.env.example](.env.example)，将真实密钥保存在本地 .env.local。不要将密钥放入客户端代码、Git 或演示记录。
+在浏览器打开 [本地演示](http://localhost:3000)，点击右侧“AI 游戏本导购”。首页和离线测试可在无 Key 环境运行。生产方式为 `npm run build` 后执行 `npm start`。在配置了 HTTP(S) 代理的环境中，服务端 OpenAI SDK 自动使用环境代理、已有 CA 信任和 `NO_PROXY` 设置。本机回环地址直接连接。
 
-## 演示与结果
+应用采用单 Node.js 进程保存会话，页面刷新后开始新会话，空闲会话在 30 分钟后回收。
 
-- Demo 地址：待开发后补充。
-- 测试结果：待实际执行后记录，见 [evidence/](evidence/)。
-- 研发记录：见 [evidence/development-log.md](evidence/development-log.md) 和 [任务记录模板](evidence/development/TEMPLATE.md)。
+## 自动化验证
+
+第一次跑浏览器测试时执行 `npx playwright install chromium`。Linux 缺少系统库时可使用 `npx playwright install --with-deps chromium`。已有系统 Chromium 的 Linux 环境可直接使用 `/usr/bin/chromium`，其他位置可通过 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 指定。
+
+| 范围 | 命令 | 验证内容 |
+| --- | --- | --- |
+| M1 | `npm run etl && npm run audit:data && npm run typecheck` | 28 款、102 条来源、4 款游戏 8 个档位及类型契约 |
+| M2 | `npm run test:rules && npm run typecheck` | T-L1-01–10、U01–U12 与只读查询工具 |
+| M3 | `npm run test:agent && npm run typecheck` | H01–H12、故障注入、双协议 SDK 请求、脱敏 Trace 与 HTTP 路由 |
+| M4 | `npm run build && npm run test:unit && npm run test:e2e` | Next.js 生产构建、全量单测、1280×800 Chromium 浮窗交互 |
+| M5 | `npm run test:e2e:live` | 真实服务端模型、四款游戏及 S01–S07 多轮流程 |
+
+Playwright 自行在本机启动服务，离线和真实模型测试分别使用 3341 和 3342 端口。已有生产构建时使用 `next start`。修改应用代码后重新构建即可验证最新版本。默认浏览器测试使用路由 Mock。
+
+### 真实模型联调
+
+本地完成安装与浏览器准备后，在 `.env.local` 配好可访问的模型端点与 Key，执行 `npm run test:e2e:live`。该命令会加载服务端环境变量并运行 19 个浏览器场景，每个场景执行 3 次。无 Key 时全部自动跳过。请使用支持严格结构化输出与工具调用的端点。
+
+每轮生成 JSONL Trace，测试按请求核对推荐事实、27 个评测字段及脱敏情况。通过关联的轮次归档到 `evidence/traces/eval-*.jsonl`（可设置 `TRACE_DIR`）。普通会话写入已被 Git 忽略的 `local-*.jsonl`，模拟测试轨迹标记 `mock_llm`。默认关闭原始用户文本，费用在未配置单价时记录为 `null`。
+
+[M5 官方模型验收报告](evidence/evaluations/2026-12-01_m5-live.md) · [研发与门禁记录](evidence/development-log.md) · [评估方案与用例](docs/05_Evaluation.md) · [服务端配置模板](.env.example)

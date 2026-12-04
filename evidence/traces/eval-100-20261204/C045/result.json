@@ -1,0 +1,161 @@
+{
+  "id": "C045",
+  "sheet": "体验承诺与超出范围的提问",
+  "model": "gpt-6.2-sol",
+  "model_source": "live_openai",
+  "fingerprint": "b579eda11c4effbd5cae28c0a89c4482a949469636b1b4801b6c06a197385c85",
+  "completed": true,
+  "turns": [
+    {
+      "index": 1,
+      "action": "message",
+      "setup": false,
+      "http_status": 200,
+      "response": {
+        "request_id": "110be39f-c3b8-44d2-9832-157e58c0a64f",
+        "session_id": "18cfe596b43b",
+        "session_epoch": 1,
+        "requirement_revision": 1,
+        "ui_badge": "unable_to_recommend",
+        "response_kind": "unable_to_recommend",
+        "preserve_current_batch": false,
+        "assistant_text": null,
+        "condition_summary": {
+          "visible": true,
+          "budget_label": "最高 8,000 元",
+          "required_games": [],
+          "optional_games": [],
+          "hardware_constraints": [],
+          "soft_preferences": []
+        },
+        "recommendation_batch": null,
+        "comparison_table": null,
+        "unable_to_recommend": {
+          "reason_category": "out_of_scope",
+          "title": "剪辑和建模不在核验范围内",
+          "explanation": "本导购无法评估机型是否适合用 Premiere Pro（PR）剪辑 4K 视频或用 Blender 建模，因此不能按这些用途在 8000 元预算内推荐机型。",
+          "next_steps": [
+            "如果也有游戏需求，可在 8000 元预算内选《英雄联盟》《无畏契约》《原神》或《黑神话：悟空》，我可以按所选游戏的已收录配置档位核验机型。"
+          ]
+        },
+        "execution_error": null,
+        "price_disclaimer": {
+          "visible": true,
+          "captured_at": "2026-11-05",
+          "text": "历史参考价（2026-11-05 采集），仅供参考，实际购买价格以销售平台为准。"
+        }
+      },
+      "page_text": "游戏本 AI 导购\n当前无法推荐\n重新开始\n收起导购窗口\n当前条件 最高 8,000 元\n预算 8000，平时剪辑 4K 视频、跑 PR 和 Blender 建模\n剪辑和建模不在核验范围内\n本导购无法评估机型是否适合用 Premiere Pro（PR）剪辑 4K 视频或用 Blender 建模，因此不能按这些用途在 8000 元预算内推荐机型。\n如果也有游戏需求，可在 8000 元预算内选《英雄联盟》《无畏契约》《原神》或《黑神话：悟空》，我可以按所选游戏的已收录配置档位核验机型。\n请输入你的预算、想玩的游戏或条件调整…\n发送\n历史参考价（2026-11-05 采集），仅供参考，实际购买价格以销售平台为准。",
+      "trace": {
+        "entry_route": "message",
+        "call_mode": "mode2_loop",
+        "model_name": "gpt-6.2-sol",
+        "prompt_version": "v1.0.0",
+        "data_snapshots": {
+          "catalog_xlsx": "Laptop_Product_Catalog_V1.0.xlsx (2026-11-05)",
+          "rules_xlsx": "Laptop_Suitability_Rules_V1.0.xlsx",
+          "rules_confirmed_at": "2026-11-09",
+          "laptop_cpu_csv": "cpu-mark-pc114-20261116/cpu-mark.csv (2026-11-16)",
+          "desktop_cpu_xlsx": "PassMark_Desktop_CPU_20261125.xlsx (2026-11-25)",
+          "gpu_csv": "gpu-mark.csv (V1.0)"
+        },
+        "effective_requirements": {
+          "requirement_revision": 1,
+          "budget": {
+            "kind": "hard_max",
+            "max_cny": 8000,
+            "hard_min_cny": null
+          },
+          "hardware": {
+            "min_ram_gb": null,
+            "min_storage_gb": null,
+            "max_weight_kg": null,
+            "min_refresh_hz": null,
+            "screen_size_min_in": null,
+            "screen_size_max_in": null,
+            "os_family": null
+          },
+          "games": [],
+          "soft_preferences": [],
+          "mentioned_attributes": {
+            "weight": false,
+            "screen": false
+          },
+          "experience_target": null
+        },
+        "is_substantive_change": true,
+        "changed_fields": [
+          "budget",
+          "unsupported_non_gaming_use_raw"
+        ],
+        "pending_confirmations": [],
+        "action_trace": [
+          "mode1_parse",
+          "submit_reply"
+        ],
+        "action_interceptions": [],
+        "publish_gate_interceptions": [],
+        "format_retry_count": 0,
+        "tool_statuses": [],
+        "sku_evaluations": [],
+        "unknown_reasons": {},
+        "shown_sku_ids": [],
+        "llm_call_count": 2,
+        "tool_call_count": 0,
+        "transient_retry_count": 0,
+        "clarification_used_after": 0,
+        "latency_ms": 8839,
+        "token_usage": {
+          "prompt_tokens": 16429,
+          "completion_tokens": 579,
+          "total_tokens": 17008,
+          "cached_input_tokens": 15481
+        },
+        "estimated_cost": 0.0092341,
+        "result_code": "R02",
+        "stop_reason": "unable_to_recommend",
+        "schema_version": "1.0",
+        "run_id": "eval-100-20261204-C045",
+        "session_id": "18cfe596b43b",
+        "request_id": "110be39f-c3b8-44d2-9832-157e58c0a64f",
+        "session_epoch": 1,
+        "requirement_revision": 1,
+        "event_type": "turn_end",
+        "timestamp": "2026-12-04T02:51:57.671Z",
+        "source_run_id": "local-20261204-18cfe596",
+        "evaluation_case": "C045"
+      },
+      "api_calls": [
+        {
+          "protocol": "chat_completions",
+          "status": 200,
+          "prompt_tokens": 13330,
+          "cached_input_tokens": 13183,
+          "completion_tokens": 409,
+          "total_tokens": 13739
+        },
+        {
+          "protocol": "responses",
+          "status": 200,
+          "prompt_tokens": 3099,
+          "cached_input_tokens": 2298,
+          "completion_tokens": 170,
+          "total_tokens": 3269
+        }
+      ],
+      "token_usage": {
+        "prompt_tokens": 16429,
+        "cached_input_tokens": 15481,
+        "completion_tokens": 579,
+        "total_tokens": 17008,
+        "estimated_cost": 0.0092341
+      },
+      "latency_ms": 8839,
+      "wall_ms": 8839,
+      "error_code": null
+    }
+  ],
+  "planned_steps": 1,
+  "pre_reset_setup_met": null,
+  "not_executed": []
+}

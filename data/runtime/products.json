@@ -1,0 +1,1991 @@
+{
+  "meta": {
+    "schema_version": "1.0",
+    "catalog_version": "V1.0",
+    "price_captured_at": "2026-11-05",
+    "source_snapshots": {
+      "catalog_xlsx": "Laptop_Product_Catalog_V1.0.xlsx (2026-11-05)",
+      "laptop_cpu_csv": "cpu-mark-pc114-20261116/cpu-mark.csv (2026-11-16)",
+      "desktop_cpu_xlsx": "PassMark_Desktop_CPU_20261125.xlsx (2026-11-25)",
+      "gpu_csv": "gpu-mark.csv"
+    },
+    "total_skus": 28,
+    "generated_at": "2026-12-01T02:38:25Z"
+  },
+  "items": [
+    {
+      "sku_id": "ZOL-2165921",
+      "brand": "惠普",
+      "model_name": "惠普星Book Pro Air 14 Ultra 5 225H/16GB/512GB",
+      "catalog_type": "办公/轻薄本",
+      "catalog_order": 1,
+      "price": {
+        "offer_id": "Q-2165921-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 6498,
+        "price_max_cny": 6498,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿Ultra 5 225H",
+        "gpu_model": "核显",
+        "gpu_type_raw": "核芯显卡",
+        "screen_resolution": "2880x1800",
+        "vram_raw": "共享系统内存",
+        "ram_gb": 16,
+        "storage_gb": 512,
+        "screen_size_in": 14,
+        "refresh_hz": 120,
+        "weight_kg": 1.09,
+        "battery_wh": 60,
+        "is_dgpu": false,
+        "vram_gb": null
+      },
+      "benchmarks": {
+        "cpu_mark": 28008,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core Ultra 5 225H",
+        "g3d_mark": null,
+        "gpu_match_status": "integrated_only",
+        "gpu_reference_type": null,
+        "gpu_matched_name": null
+      },
+      "sources": [
+        {
+          "source_id": "S-2165921-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2166/2165921/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2165921-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2165921.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-01",
+          "source_type": "GPU官方补证",
+          "publisher": "Intel",
+          "source_url": "https://www.intel.com/content/www/us/en/products/sku/241749/intel-core-ultra-5-processor-225h-18m-cache-up-to-4-90-ghz/specifications.html",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2164760",
+      "brand": "惠普",
+      "model_name": "惠普HyperX 暗影精灵 Pro 16酷睿版 Ultra7 270HX Plus/16GB/1TB/RTX5060",
+      "catalog_type": "游戏本",
+      "catalog_order": 2,
+      "price": {
+        "offer_id": "Q-2164760-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 11899,
+        "price_max_cny": 12499,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "Windows 11 家庭版",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿 Ultra 7 270HX Plus",
+        "gpu_model": "NVIDIA GeForce RTX 5060 Laptop GPU",
+        "gpu_type_raw": "性能级独立显卡",
+        "screen_resolution": "2560x1600",
+        "vram_raw": "8GB",
+        "ram_gb": 16,
+        "storage_gb": 1000,
+        "screen_size_in": 16,
+        "refresh_hz": 240,
+        "weight_kg": 2.48,
+        "battery_wh": 83,
+        "is_dgpu": true,
+        "vram_gb": 8.0
+      },
+      "benchmarks": {
+        "cpu_mark": 49848,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core Ultra 7 270HX Plus",
+        "g3d_mark": 16796,
+        "gpu_match_status": "matched",
+        "gpu_reference_type": "laptop_dgpu",
+        "gpu_matched_name": "GeForce RTX 5060 Laptop GPU"
+      },
+      "sources": [
+        {
+          "source_id": "S-2164760-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2165/2164760/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2164760-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2164760.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-02",
+          "source_type": "GPU官方补证",
+          "publisher": "NVIDIA",
+          "source_url": "https://www.nvidia.com/en-us/geforce/laptops/compare/",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2139965",
+      "brand": "华硕",
+      "model_name": "华硕天选6 Pro 酷睿版 U7-255HX/16GB/1TB/RTX5060",
+      "catalog_type": "游戏本",
+      "catalog_order": 3,
+      "price": {
+        "offer_id": "Q-2139965-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 9000,
+        "price_max_cny": 9000,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿Ultra 7 255HX",
+        "gpu_model": "NVIDIA GeForce RTX 5060 Laptop GPU",
+        "gpu_type_raw": "双显卡（发烧级独立显卡＋集成显卡）",
+        "screen_resolution": "2560x1600",
+        "vram_raw": "8GB",
+        "ram_gb": 16,
+        "storage_gb": 1000,
+        "screen_size_in": 16,
+        "refresh_hz": 165,
+        "weight_kg": 2.25,
+        "battery_wh": 90,
+        "is_dgpu": true,
+        "vram_gb": 8.0
+      },
+      "benchmarks": {
+        "cpu_mark": 47953,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core Ultra 7 255HX",
+        "g3d_mark": 16796,
+        "gpu_match_status": "matched",
+        "gpu_reference_type": "laptop_dgpu",
+        "gpu_matched_name": "GeForce RTX 5060 Laptop GPU"
+      },
+      "sources": [
+        {
+          "source_id": "S-2139965-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2140/2139965/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2139965-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2139965.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-03",
+          "source_type": "GPU官方补证",
+          "publisher": "NVIDIA",
+          "source_url": "https://www.nvidia.com/en-us/geforce/laptops/compare/",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2127515",
+      "brand": "联想",
+      "model_name": "联想拯救者R9000P 2025 AI元启 Ryzen 9 8945HX/32GB/1TB/RTX5070",
+      "catalog_type": "游戏本",
+      "catalog_order": 4,
+      "price": {
+        "offer_id": "Q-2127515-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 11149,
+        "price_max_cny": 11149,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "AMD Ryzen 9 8945HX",
+        "gpu_model": "NVIDIA GeForce RTX 5070 Laptop GPU",
+        "gpu_type_raw": "双显卡（发烧级独立显卡＋集成显卡）",
+        "screen_resolution": "2560x1600",
+        "vram_raw": "8GB",
+        "ram_gb": 32,
+        "storage_gb": 1000,
+        "screen_size_in": 16,
+        "refresh_hz": 240,
+        "weight_kg": 2,
+        "battery_wh": 80,
+        "is_dgpu": true,
+        "vram_gb": 8.0
+      },
+      "benchmarks": {
+        "cpu_mark": 51259,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "AMD Ryzen 9 8945HX",
+        "g3d_mark": 19167,
+        "gpu_match_status": "matched",
+        "gpu_reference_type": "laptop_dgpu",
+        "gpu_matched_name": "GeForce RTX 5070 Laptop GPU"
+      },
+      "sources": [
+        {
+          "source_id": "S-2127515-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2128/2127515/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2127515-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2127515.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-04",
+          "source_type": "GPU官方补证",
+          "publisher": "NVIDIA",
+          "source_url": "https://www.nvidia.com/en-us/geforce/laptops/compare/",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2138630",
+      "brand": "机械革命",
+      "model_name": "机械革命无界15X Pro 锐龙7 H 255/32GB/1TB",
+      "catalog_type": "办公/轻薄本",
+      "catalog_order": 5,
+      "price": {
+        "offer_id": "Q-2138630-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 4088,
+        "price_max_cny": 4088,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "AMD Ryzen 7 H 255",
+        "gpu_model": "核显",
+        "gpu_type_raw": "核芯显卡",
+        "screen_resolution": "2560x1600",
+        "vram_raw": "共享系统内存",
+        "ram_gb": 32,
+        "storage_gb": 1000,
+        "screen_size_in": 15.3,
+        "refresh_hz": 120,
+        "weight_kg": 1.77,
+        "battery_wh": 99,
+        "is_dgpu": false,
+        "vram_gb": null
+      },
+      "benchmarks": {
+        "cpu_mark": 28290,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "passmark_desktop_20261125",
+        "cpu_matched_name": "AMD Ryzen 7 H 255",
+        "g3d_mark": null,
+        "gpu_match_status": "integrated_only",
+        "gpu_reference_type": null,
+        "gpu_matched_name": null
+      },
+      "sources": [
+        {
+          "source_id": "S-2138630-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2139/2138630/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2138630-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2138630.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-05",
+          "source_type": "GPU官方补证",
+          "publisher": "AMD",
+          "source_url": "https://www.amd.com/zh-cn/products/processors/laptop/ryzen/200-series/amd-ryzen-7-h-255.html",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2159315",
+      "brand": "苹果",
+      "model_name": "苹果MacBook Neo A18 Pro/8GB/256GB/妙控键盘",
+      "catalog_type": "办公/轻薄本",
+      "catalog_order": 6,
+      "price": {
+        "offer_id": "Q-2159315-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 4599,
+        "price_max_cny": 4599,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "macOS",
+        "os_family": "macos",
+        "os_64bit": false,
+        "cpu_model": "Apple A18 Pro",
+        "gpu_model": "核显",
+        "gpu_type_raw": "核芯显卡",
+        "screen_resolution": "2408x1506",
+        "vram_raw": "共享系统内存",
+        "ram_gb": 8,
+        "storage_gb": 256,
+        "screen_size_in": 13,
+        "refresh_hz": 60,
+        "weight_kg": 1.23,
+        "battery_wh": 36.5,
+        "is_dgpu": false,
+        "vram_gb": null
+      },
+      "benchmarks": {
+        "cpu_mark": 11823,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Apple A18 Pro (MacBook Neo)",
+        "g3d_mark": null,
+        "gpu_match_status": "integrated_only",
+        "gpu_reference_type": null,
+        "gpu_matched_name": null
+      },
+      "sources": [
+        {
+          "source_id": "S-2159315-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2160/2159315/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2159315-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2159315.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "EXT-20261105-01",
+          "source_type": "独立实机评测",
+          "publisher": "RTINGS",
+          "source_url": "https://www.rtings.com/laptop/reviews/apple/macbook-neo-a18-pro-2026",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-06",
+          "source_type": "GPU官方补证",
+          "publisher": "Apple",
+          "source_url": "https://www.apple.com/macbook-neo/specs/",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-1295682",
+      "brand": "ThinkPad",
+      "model_name": "ThinkPad E14 20RA001QCD",
+      "catalog_type": "办公/轻薄本",
+      "catalog_order": 7,
+      "price": {
+        "offer_id": "Q-1295682-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 4699,
+        "price_max_cny": 4699,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 10",
+        "os_family": "windows_10",
+        "os_64bit": null,
+        "cpu_model": "Intel 酷睿i5 10210U",
+        "gpu_model": "AMD Radeon RX 640",
+        "gpu_type_raw": "性能级独立显卡",
+        "screen_resolution": "1920x1080",
+        "vram_raw": "2GB",
+        "ram_gb": 8,
+        "storage_gb": 512,
+        "screen_size_in": 14,
+        "refresh_hz": 60,
+        "weight_kg": 1.69,
+        "battery_wh": 45,
+        "is_dgpu": true,
+        "vram_gb": 2.0
+      },
+      "benchmarks": {
+        "cpu_mark": 6009,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core i5-10210U @ 1.60GHz",
+        "g3d_mark": 2275,
+        "gpu_match_status": "matched",
+        "gpu_reference_type": "desktop_or_mobile_dgpu",
+        "gpu_matched_name": "Radeon RX 640"
+      },
+      "sources": [
+        {
+          "source_id": "S-1295682-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/1296/1295682/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-1295682-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index1295682.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "EXT-20261105-02",
+          "source_type": "品牌官方规格",
+          "publisher": "Lenovo PSREF",
+          "source_url": "https://psref.lenovo.com/syspool/Sys/PDF/ThinkPad/ThinkPad_E14/ThinkPad_E14_Spec.html",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "EXT-20261105-03",
+          "source_type": "芯片厂商官方说明",
+          "publisher": "Intel",
+          "source_url": "https://www.intel.com/content/www/us/en/ark/products/series/189227/intel-optane-memory-h10-with-solid-state-storage.html",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-07",
+          "source_type": "GPU官方补证",
+          "publisher": "Lenovo PSREF",
+          "source_url": "https://psref.lenovo.com/syspool/Sys/PDF/ThinkPad/ThinkPad_E14/ThinkPad_E14_Spec.html",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2173486",
+      "brand": "戴尔",
+      "model_name": "戴尔XPS 13 2026 Core5 320/16GB/512GB",
+      "catalog_type": "办公/轻薄本",
+      "catalog_order": 8,
+      "price": {
+        "offer_id": "Q-2173486-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 8499,
+        "price_max_cny": 8499,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿5 320",
+        "gpu_model": "核显",
+        "gpu_type_raw": "核芯显卡",
+        "screen_resolution": "2560x1600",
+        "vram_raw": "共享系统内存",
+        "ram_gb": 16,
+        "storage_gb": 512,
+        "screen_size_in": 13.4,
+        "refresh_hz": 120,
+        "weight_kg": 1,
+        "battery_wh": 52,
+        "is_dgpu": false,
+        "vram_gb": null
+      },
+      "benchmarks": {
+        "cpu_mark": null,
+        "cpu_match_status": "unmatched",
+        "cpu_benchmark_source": null,
+        "cpu_matched_name": null,
+        "g3d_mark": null,
+        "gpu_match_status": "integrated_only",
+        "gpu_reference_type": null,
+        "gpu_matched_name": null
+      },
+      "sources": [
+        {
+          "source_id": "S-2173486-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2174/2173486/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2173486-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2173486.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-08",
+          "source_type": "GPU官方补证",
+          "publisher": "Intel",
+          "source_url": "https://www.intel.com/content/www/us/en/products/sku/246018/intel-core-5-processor-320-6m-cache-up-to-4-60-ghz/specifications.html",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2121879",
+      "brand": "荣耀",
+      "model_name": "荣耀MagicBook Pro 14 U5-225H/32GB/1TB",
+      "catalog_type": "办公/轻薄本",
+      "catalog_order": 9,
+      "price": {
+        "offer_id": "Q-2121879-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 6299,
+        "price_max_cny": 6299,
+        "captured_at": "2026-11-05",
+        "price_conditions": "北京 星辰灰6099，极光绿/月光白6299"
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿Ultra 5 Processor 225H",
+        "gpu_model": "核显",
+        "gpu_type_raw": "核芯显卡",
+        "screen_resolution": "3120x2080",
+        "vram_raw": "共享系统内存",
+        "ram_gb": 32,
+        "storage_gb": 1000,
+        "screen_size_in": 14.6,
+        "refresh_hz": 120,
+        "weight_kg": 1.37,
+        "battery_wh": 92,
+        "is_dgpu": false,
+        "vram_gb": null
+      },
+      "benchmarks": {
+        "cpu_mark": 28008,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core Ultra 5 225H",
+        "g3d_mark": null,
+        "gpu_match_status": "integrated_only",
+        "gpu_reference_type": null,
+        "gpu_matched_name": null
+      },
+      "sources": [
+        {
+          "source_id": "S-2121879-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2122/2121879/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2121879-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2121879.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-09",
+          "source_type": "GPU官方补证",
+          "publisher": "Intel",
+          "source_url": "https://www.intel.com/content/www/us/en/products/sku/241749/intel-core-ultra-5-processor-225h-18m-cache-up-to-4-90-ghz/specifications.html",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2128706",
+      "brand": "联想",
+      "model_name": "联想拯救者Y7000P 2025 AI元启 i9 14900HX/16GB/1TB/RTX5060",
+      "catalog_type": "游戏本",
+      "catalog_order": 10,
+      "price": {
+        "offer_id": "Q-2128706-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 8556,
+        "price_max_cny": 8556,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿i9 14900HX",
+        "gpu_model": "NVIDIA GeForce RTX 5060 Laptop GPU",
+        "gpu_type_raw": "双显卡（发烧级独立显卡＋集成显卡）",
+        "screen_resolution": "2560x1600",
+        "vram_raw": "8GB",
+        "ram_gb": 16,
+        "storage_gb": 1000,
+        "screen_size_in": 16,
+        "refresh_hz": 240,
+        "weight_kg": 2.4,
+        "battery_wh": 80,
+        "is_dgpu": true,
+        "vram_gb": 8.0
+      },
+      "benchmarks": {
+        "cpu_mark": 43520,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core i9-14900HX",
+        "g3d_mark": 16796,
+        "gpu_match_status": "matched",
+        "gpu_reference_type": "laptop_dgpu",
+        "gpu_matched_name": "GeForce RTX 5060 Laptop GPU"
+      },
+      "sources": [
+        {
+          "source_id": "S-2128706-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2129/2128706/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2128706-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2128706.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "EXT-20261105-04",
+          "source_type": "品牌官方商品页",
+          "publisher": "联想商城",
+          "source_url": "https://item.lenovo.com.cn/product/1046113.html",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "EXT-20261105-05",
+          "source_type": "品牌官方平台规格",
+          "publisher": "Lenovo PSREF",
+          "source_url": "https://psref.lenovo.com/Product/Legion/Legion_Pro_5_16IRX10",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-10",
+          "source_type": "GPU官方补证",
+          "publisher": "NVIDIA",
+          "source_url": "https://www.nvidia.com/en-us/geforce/laptops/compare/",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2137392",
+      "brand": "机械革命",
+      "model_name": "机械革命蛟龙16Pro 2025 R9-8940HX/16GB/1TB/RTX5060",
+      "catalog_type": "游戏本",
+      "catalog_order": 11,
+      "price": {
+        "offer_id": "Q-2137392-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 7299,
+        "price_max_cny": 7299,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "AMD Ryzen R9 8940HX",
+        "gpu_model": "NVIDIA GeForce RTX 5060 Laptop GPU",
+        "gpu_type_raw": "双显卡（发烧级独立显卡＋集成显卡）",
+        "screen_resolution": "2560x1600",
+        "vram_raw": "8GB",
+        "ram_gb": 16,
+        "storage_gb": 1000,
+        "screen_size_in": 16,
+        "refresh_hz": 180,
+        "weight_kg": 2,
+        "battery_wh": 80,
+        "is_dgpu": true,
+        "vram_gb": 8.0
+      },
+      "benchmarks": {
+        "cpu_mark": 49385,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "passmark_desktop_20261125",
+        "cpu_matched_name": "AMD Ryzen 9 8940HX",
+        "g3d_mark": 16796,
+        "gpu_match_status": "matched",
+        "gpu_reference_type": "laptop_dgpu",
+        "gpu_matched_name": "GeForce RTX 5060 Laptop GPU"
+      },
+      "sources": [
+        {
+          "source_id": "S-2137392-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2138/2137392/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2137392-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2137392.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-11",
+          "source_type": "GPU官方补证",
+          "publisher": "NVIDIA",
+          "source_url": "https://www.nvidia.com/en-us/geforce/laptops/compare/",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2128664",
+      "brand": "惠普",
+      "model_name": "惠普暗影精灵11 i9 14900HX/RTX5070/32GB/1TB/黑色",
+      "catalog_type": "游戏本",
+      "catalog_order": 12,
+      "price": {
+        "offer_id": "Q-2128664-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 9999,
+        "price_max_cny": 9999,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿i9 14900HX",
+        "gpu_model": "NVIDIA GeForce RTX 5070 Laptop GPU",
+        "gpu_type_raw": "双显卡（发烧级独立显卡＋集成显卡）",
+        "screen_resolution": "2560x1600",
+        "vram_raw": "8GB",
+        "ram_gb": 32,
+        "storage_gb": 1000,
+        "screen_size_in": 16,
+        "refresh_hz": 240,
+        "weight_kg": 2.43,
+        "battery_wh": 83,
+        "is_dgpu": true,
+        "vram_gb": 8.0
+      },
+      "benchmarks": {
+        "cpu_mark": 43520,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core i9-14900HX",
+        "g3d_mark": 19167,
+        "gpu_match_status": "matched",
+        "gpu_reference_type": "laptop_dgpu",
+        "gpu_matched_name": "GeForce RTX 5070 Laptop GPU"
+      },
+      "sources": [
+        {
+          "source_id": "S-2128664-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2129/2128664/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2128664-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2128664.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-12",
+          "source_type": "GPU官方补证",
+          "publisher": "NVIDIA",
+          "source_url": "https://www.nvidia.com/en-us/geforce/laptops/compare/",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2173891",
+      "brand": "华为",
+      "model_name": "华为MateBook Pro S 麒麟XE90/16GB/512GB",
+      "catalog_type": "办公/轻薄本",
+      "catalog_order": 13,
+      "price": {
+        "offer_id": "Q-2173891-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 7899,
+        "price_max_cny": 7899,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "HarmonyOS 6.1",
+        "os_family": "harmonyos",
+        "os_64bit": false,
+        "cpu_model": "麒麟XE90",
+        "gpu_model": "核显",
+        "gpu_type_raw": "麒麟XE90自带核显",
+        "screen_resolution": "3120x2080",
+        "vram_raw": null,
+        "ram_gb": 16,
+        "storage_gb": 512,
+        "screen_size_in": 14.2,
+        "refresh_hz": 120,
+        "weight_kg": 0.798,
+        "battery_wh": 54,
+        "is_dgpu": false,
+        "vram_gb": null
+      },
+      "benchmarks": {
+        "cpu_mark": null,
+        "cpu_match_status": "unmatched",
+        "cpu_benchmark_source": null,
+        "cpu_matched_name": null,
+        "g3d_mark": null,
+        "gpu_match_status": "integrated_only",
+        "gpu_reference_type": null,
+        "gpu_matched_name": null
+      },
+      "sources": [
+        {
+          "source_id": "S-2173891-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2174/2173891/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2173891-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2173891.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "EXT-20261105-14",
+          "source_type": "品牌官方规格（缺失复核）",
+          "publisher": "华为",
+          "source_url": "https://consumer.huawei.com/cn/harmonyos-computer/matebook-pro-s/specs/",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-13",
+          "source_type": "GPU官方缺失复核",
+          "publisher": "华为",
+          "source_url": "https://consumer.huawei.com/cn/harmonyos-computer/matebook-pro-s/specs/",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2137416",
+      "brand": "联想",
+      "model_name": "联想拯救者R7000P 2025 锐龙9 8940HX/16GB/1TB/RTX5060",
+      "catalog_type": "游戏本",
+      "catalog_order": 14,
+      "price": {
+        "offer_id": "Q-2137416-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 8999,
+        "price_max_cny": 8999,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "AMD Ryzen 9 8940HX",
+        "gpu_model": "NVIDIA GeForce RTX 5060 Laptop GPU",
+        "gpu_type_raw": "双显卡（发烧级独立显卡＋集成显卡）",
+        "screen_resolution": "2560x1600",
+        "vram_raw": "8GB",
+        "ram_gb": 16,
+        "storage_gb": 1000,
+        "screen_size_in": 16,
+        "refresh_hz": 240,
+        "weight_kg": 2.5,
+        "battery_wh": 80,
+        "is_dgpu": true,
+        "vram_gb": 8.0
+      },
+      "benchmarks": {
+        "cpu_mark": 49385,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "passmark_desktop_20261125",
+        "cpu_matched_name": "AMD Ryzen 9 8940HX",
+        "g3d_mark": 16796,
+        "gpu_match_status": "matched",
+        "gpu_reference_type": "laptop_dgpu",
+        "gpu_matched_name": "GeForce RTX 5060 Laptop GPU"
+      },
+      "sources": [
+        {
+          "source_id": "S-2137416-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2138/2137416/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2137416-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2137416.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "EXT-20261105-06",
+          "source_type": "原创开售报道",
+          "publisher": "IT之家",
+          "source_url": "https://www.ithome.com/0/855/534.htm",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-14",
+          "source_type": "GPU官方补证",
+          "publisher": "NVIDIA",
+          "source_url": "https://www.nvidia.com/en-us/geforce/laptops/compare/",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2127545",
+      "brand": "联想",
+      "model_name": "联想拯救者Y9000P 2025至尊版 Ultra 9 275HX/32GB/1TB/RTX5070Ti",
+      "catalog_type": "游戏本",
+      "catalog_order": 15,
+      "price": {
+        "offer_id": "Q-2127545-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 17249,
+        "price_max_cny": 17249,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿Ultra 9 275HX",
+        "gpu_model": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
+        "gpu_type_raw": "双显卡（发烧级独立显卡＋集成显卡）",
+        "screen_resolution": "2560x1600",
+        "vram_raw": "12GB",
+        "ram_gb": 32,
+        "storage_gb": 1000,
+        "screen_size_in": 16,
+        "refresh_hz": 240,
+        "weight_kg": 2.6,
+        "battery_wh": 80,
+        "is_dgpu": true,
+        "vram_gb": 12.0
+      },
+      "benchmarks": {
+        "cpu_mark": 55686,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core Ultra 9 275HX",
+        "g3d_mark": 22549,
+        "gpu_match_status": "matched",
+        "gpu_reference_type": "laptop_dgpu",
+        "gpu_matched_name": "GeForce RTX 5070 Ti Laptop GPU"
+      },
+      "sources": [
+        {
+          "source_id": "S-2127545-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2128/2127545/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2127545-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2127545.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-15",
+          "source_type": "GPU官方补证",
+          "publisher": "NVIDIA",
+          "source_url": "https://www.nvidia.com/en-us/geforce/laptops/compare/",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2175978",
+      "brand": "联想",
+      "model_name": "联想小新Pro14 2025 锐龙版 R7 H 255/24GB/1TB",
+      "catalog_type": "办公/轻薄本",
+      "catalog_order": 16,
+      "price": {
+        "offer_id": "Q-2175978-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 7798,
+        "price_max_cny": 7798,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "AMD Ryzen 7 H 255",
+        "gpu_model": "核显",
+        "gpu_type_raw": "核芯显卡",
+        "screen_resolution": "2880x1800",
+        "vram_raw": "共享系统内存",
+        "ram_gb": 24,
+        "storage_gb": 1000,
+        "screen_size_in": 14,
+        "refresh_hz": 120,
+        "weight_kg": 1.39,
+        "battery_wh": 60,
+        "is_dgpu": false,
+        "vram_gb": null
+      },
+      "benchmarks": {
+        "cpu_mark": 28290,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "passmark_desktop_20261125",
+        "cpu_matched_name": "AMD Ryzen 7 H 255",
+        "g3d_mark": null,
+        "gpu_match_status": "integrated_only",
+        "gpu_reference_type": null,
+        "gpu_matched_name": null
+      },
+      "sources": [
+        {
+          "source_id": "S-2175978-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2176/2175978/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2175978-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2175978.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "EXT-20261105-07",
+          "source_type": "原创开售报道",
+          "publisher": "IT之家",
+          "source_url": "https://www.ithome.com/0/849/453.htm",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-16",
+          "source_type": "GPU官方补证",
+          "publisher": "AMD",
+          "source_url": "https://www.amd.com/zh-cn/products/processors/laptop/ryzen/200-series/amd-ryzen-7-h-255.html",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2140023",
+      "brand": "华硕",
+      "model_name": "华硕天选6 Pro 酷睿版 U9-275HX/32GB/1TB/RTX5070",
+      "catalog_type": "游戏本",
+      "catalog_order": 17,
+      "price": {
+        "offer_id": "Q-2140023-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 11999,
+        "price_max_cny": 11999,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿Ultra 9 275HX",
+        "gpu_model": "NVIDIA GeForce RTX 5070 Laptop GPU",
+        "gpu_type_raw": "双显卡（发烧级独立显卡＋集成显卡）",
+        "screen_resolution": "2560x1600",
+        "vram_raw": "8GB",
+        "ram_gb": 32,
+        "storage_gb": 1000,
+        "screen_size_in": 16,
+        "refresh_hz": 165,
+        "weight_kg": 2.25,
+        "battery_wh": 90,
+        "is_dgpu": true,
+        "vram_gb": 8.0
+      },
+      "benchmarks": {
+        "cpu_mark": 55686,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core Ultra 9 275HX",
+        "g3d_mark": 19167,
+        "gpu_match_status": "matched",
+        "gpu_reference_type": "laptop_dgpu",
+        "gpu_matched_name": "GeForce RTX 5070 Laptop GPU"
+      },
+      "sources": [
+        {
+          "source_id": "S-2140023-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2141/2140023/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2140023-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2140023.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-17",
+          "source_type": "GPU官方补证",
+          "publisher": "NVIDIA",
+          "source_url": "https://www.nvidia.com/en-us/geforce/laptops/compare/",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-1974280",
+      "brand": "联想",
+      "model_name": "联想小新 Pro 16 2024 Ultra5/125H/16GB/1TB",
+      "catalog_type": "办公/轻薄本",
+      "catalog_order": 18,
+      "price": {
+        "offer_id": "Q-1974280-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 5999,
+        "price_max_cny": 5999,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿 Ultra 5 125H",
+        "gpu_model": "核显",
+        "gpu_type_raw": "核芯显卡",
+        "screen_resolution": "2560x1600",
+        "vram_raw": "共享系统内存",
+        "ram_gb": 16,
+        "storage_gb": 1000,
+        "screen_size_in": 16,
+        "refresh_hz": 120,
+        "weight_kg": 1.91,
+        "battery_wh": 84,
+        "is_dgpu": false,
+        "vram_gb": null
+      },
+      "benchmarks": {
+        "cpu_mark": 19918,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core Ultra 5 125H",
+        "g3d_mark": null,
+        "gpu_match_status": "integrated_only",
+        "gpu_reference_type": null,
+        "gpu_matched_name": null
+      },
+      "sources": [
+        {
+          "source_id": "S-1974280-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/1975/1974280/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-1974280-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index1974280.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "EXT-20261105-08",
+          "source_type": "品牌官方商品页",
+          "publisher": "联想商城",
+          "source_url": "https://item.lenovo.com.cn/product/1039563.html",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "EXT-20261105-09",
+          "source_type": "品牌官方平台规格",
+          "publisher": "Lenovo PSREF",
+          "source_url": "https://psref.lenovo.com/Product/IdeaPad/IdeaPad_Pro_5_16IMH9?tab=model",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-18",
+          "source_type": "GPU官方补证",
+          "publisher": "Intel",
+          "source_url": "https://www.intel.com/content/www/us/en/products/sku/236848/intel-core-ultra-5-processor-125h-18m-cache-up-to-4-50-ghz/specifications.html",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2164168",
+      "brand": "华硕",
+      "model_name": "华硕灵耀14 Air 2026 Ultra 7 356H/32GB/1TB",
+      "catalog_type": "办公/轻薄本",
+      "catalog_order": 19,
+      "price": {
+        "offer_id": "Q-2164168-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 13999,
+        "price_max_cny": 13999,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "Windows 11家庭中文版",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿 Ultra 7 356H",
+        "gpu_model": "核显",
+        "gpu_type_raw": "集成显卡",
+        "screen_resolution": "2880x1800",
+        "vram_raw": "共享系统内存",
+        "ram_gb": 32,
+        "storage_gb": 1000,
+        "screen_size_in": 14,
+        "refresh_hz": 120,
+        "weight_kg": 1.19,
+        "battery_wh": 77,
+        "is_dgpu": false,
+        "vram_gb": null
+      },
+      "benchmarks": {
+        "cpu_mark": 34359,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core Ultra 7 356H",
+        "g3d_mark": null,
+        "gpu_match_status": "integrated_only",
+        "gpu_reference_type": null,
+        "gpu_matched_name": null
+      },
+      "sources": [
+        {
+          "source_id": "S-2164168-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2165/2164168/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2164168-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2164168.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "EXT-20261105-10",
+          "source_type": "品牌官方规格",
+          "publisher": "华硕中国",
+          "source_url": "https://www.asus.com.cn/laptops/for-home/zenbook/asus-zenbook-s-14-ux5406/techspec/",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-19",
+          "source_type": "GPU官方补证",
+          "publisher": "Intel",
+          "source_url": "https://www.intel.com/content/www/us/en/products/sku/245532/intel-core-ultra-7-processor-356h-18m-cache-up-to-4-70-ghz/specifications.html",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2167297",
+      "brand": "华硕",
+      "model_name": "华硕无畏14 酷睿版 2026 酷睿Ultra5-325/16GB/1TB",
+      "catalog_type": "办公/轻薄本",
+      "catalog_order": 20,
+      "price": {
+        "offer_id": "Q-2167297-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 5999,
+        "price_max_cny": 5999,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿Ultra 5 325",
+        "gpu_model": "核显",
+        "gpu_type_raw": "核芯显卡",
+        "screen_resolution": "2560x1600",
+        "vram_raw": "共享系统内存",
+        "ram_gb": 16,
+        "storage_gb": 1000,
+        "screen_size_in": 14,
+        "refresh_hz": 144,
+        "weight_kg": 1.25,
+        "battery_wh": 70,
+        "is_dgpu": false,
+        "vram_gb": null
+      },
+      "benchmarks": {
+        "cpu_mark": 19219,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core Ultra 5 325",
+        "g3d_mark": null,
+        "gpu_match_status": "integrated_only",
+        "gpu_reference_type": null,
+        "gpu_matched_name": null
+      },
+      "sources": [
+        {
+          "source_id": "S-2167297-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2168/2167297/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2167297-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2167297.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-20",
+          "source_type": "GPU官方补证",
+          "publisher": "华硕",
+          "source_url": "https://www.asus.com.cn/laptops/for-home/vivobook/asus-vivobook-s14-s3450/techspec/",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2165372",
+      "brand": "ThinkPad",
+      "model_name": "ThinkPad X1 Carbon Aura 2026 Ultra 5 325/32GB/1TB",
+      "catalog_type": "办公/轻薄本",
+      "catalog_order": 21,
+      "price": {
+        "offer_id": "Q-2165372-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 14999,
+        "price_max_cny": 14999,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿Ultra 5 325",
+        "gpu_model": "核显",
+        "gpu_type_raw": "核芯显卡",
+        "screen_resolution": "2880x1800",
+        "vram_raw": "共享系统内存",
+        "ram_gb": 32,
+        "storage_gb": 1000,
+        "screen_size_in": 14,
+        "refresh_hz": 120,
+        "weight_kg": 0.992,
+        "battery_wh": 58,
+        "is_dgpu": false,
+        "vram_gb": null
+      },
+      "benchmarks": {
+        "cpu_mark": 19219,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core Ultra 5 325",
+        "g3d_mark": null,
+        "gpu_match_status": "integrated_only",
+        "gpu_reference_type": null,
+        "gpu_matched_name": null
+      },
+      "sources": [
+        {
+          "source_id": "S-2165372-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2166/2165372/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2165372-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2165372.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-21",
+          "source_type": "GPU官方补证",
+          "publisher": "Intel",
+          "source_url": "https://www.intel.com/content/www/us/en/products/sku/245720/intel-core-ultra-5-processor-325-12m-cache-up-to-4-50-ghz/specifications.html",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2130961",
+      "brand": "七彩虹",
+      "model_name": "七彩虹隐星P16 Pro i9-13900HX/32GB/1TB/RTX5070Ti",
+      "catalog_type": "游戏本",
+      "catalog_order": 22,
+      "price": {
+        "offer_id": "Q-2130961-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 9999,
+        "price_max_cny": 9999,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿i9 13900HX",
+        "gpu_model": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
+        "gpu_type_raw": "双显卡（发烧级独立显卡＋集成显卡）",
+        "screen_resolution": "2560x1600",
+        "vram_raw": "12GB",
+        "ram_gb": 32,
+        "storage_gb": 1000,
+        "screen_size_in": 16,
+        "refresh_hz": 165,
+        "weight_kg": 1.2,
+        "battery_wh": null,
+        "is_dgpu": true,
+        "vram_gb": 12.0
+      },
+      "benchmarks": {
+        "cpu_mark": 41378,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core i9-13900HX",
+        "g3d_mark": 22549,
+        "gpu_match_status": "matched",
+        "gpu_reference_type": "laptop_dgpu",
+        "gpu_matched_name": "GeForce RTX 5070 Ti Laptop GPU"
+      },
+      "sources": [
+        {
+          "source_id": "S-2130961-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2131/2130961/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2130961-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2130961.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "EXT-20261105-15",
+          "source_type": "品牌官方商品页（映射冲突）",
+          "publisher": "七彩虹",
+          "source_url": "https://www.colorful.cn/home/product?id=2daedb9f-ef4e-415e-acd4-f13e814b2e8d&mid=158",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-22",
+          "source_type": "GPU官方补证",
+          "publisher": "NVIDIA",
+          "source_url": "https://www.nvidia.com/en-us/geforce/laptops/compare/",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2122122",
+      "brand": "ROG",
+      "model_name": "ROG 枪神9 Plus 超竞版 Ultra 9 275HX/16GB/1TB/RTX5080",
+      "catalog_type": "游戏本",
+      "catalog_order": 23,
+      "price": {
+        "offer_id": "Q-2122122-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 25999,
+        "price_max_cny": 25999,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿Ultra 9 Processor 275HX",
+        "gpu_model": "NVIDIA GeForce RTX 5080 Laptop GPU",
+        "gpu_type_raw": "双显卡（发烧级独立显卡＋集成显卡）",
+        "screen_resolution": "2560x1600",
+        "vram_raw": "16GB",
+        "ram_gb": 16,
+        "storage_gb": 1000,
+        "screen_size_in": 18,
+        "refresh_hz": 240,
+        "weight_kg": 3.3,
+        "battery_wh": 90,
+        "is_dgpu": true,
+        "vram_gb": 16.0
+      },
+      "benchmarks": {
+        "cpu_mark": 55686,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core Ultra 9 275HX",
+        "g3d_mark": 26368,
+        "gpu_match_status": "matched",
+        "gpu_reference_type": "laptop_dgpu",
+        "gpu_matched_name": "GeForce RTX 5080 Laptop GPU"
+      },
+      "sources": [
+        {
+          "source_id": "S-2122122-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2123/2122122/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2122122-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2122122.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-23",
+          "source_type": "GPU官方补证",
+          "publisher": "NVIDIA",
+          "source_url": "https://www.nvidia.com/en-us/geforce/laptops/compare/",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2066357",
+      "brand": "机械革命",
+      "model_name": "机械革命极光X i7-12800HX/16G/512G/RTX4060",
+      "catalog_type": "游戏本",
+      "catalog_order": 24,
+      "price": {
+        "offer_id": "Q-2066357-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 5788,
+        "price_max_cny": 5788,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿 i7 12800HX",
+        "gpu_model": "NVIDIA GeForce RTX 4060 Laptop GPU",
+        "gpu_type_raw": "发烧级独立显卡",
+        "screen_resolution": "2560x1600",
+        "vram_raw": "8GB",
+        "ram_gb": 16,
+        "storage_gb": 512,
+        "screen_size_in": 16,
+        "refresh_hz": 165,
+        "weight_kg": 2.2,
+        "battery_wh": null,
+        "is_dgpu": true,
+        "vram_gb": 8.0
+      },
+      "benchmarks": {
+        "cpu_mark": 30964,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core i7-12800HX",
+        "g3d_mark": 17302,
+        "gpu_match_status": "matched",
+        "gpu_reference_type": "laptop_dgpu",
+        "gpu_matched_name": "GeForce RTX 4060 Laptop GPU"
+      },
+      "sources": [
+        {
+          "source_id": "S-2066357-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2067/2066357/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2066357-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2066357.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-24",
+          "source_type": "GPU官方补证",
+          "publisher": "NVIDIA",
+          "source_url": "https://www.nvidia.com/en-us/geforce/laptops/compare/",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2120370",
+      "brand": "联想",
+      "model_name": "联想小新Pro14GT AI元启版 Ultra 5 225H/32GB/1TB",
+      "catalog_type": "办公/轻薄本",
+      "catalog_order": 25,
+      "price": {
+        "offer_id": "Q-2120370-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 6599,
+        "price_max_cny": 6599,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿Ultra 5 225H",
+        "gpu_model": "核显",
+        "gpu_type_raw": "集成显卡",
+        "screen_resolution": "2880x1800",
+        "vram_raw": "共享系统内存",
+        "ram_gb": 32,
+        "storage_gb": 1000,
+        "screen_size_in": 14,
+        "refresh_hz": 120,
+        "weight_kg": 1.39,
+        "battery_wh": 84,
+        "is_dgpu": false,
+        "vram_gb": null
+      },
+      "benchmarks": {
+        "cpu_mark": 28008,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core Ultra 5 225H",
+        "g3d_mark": null,
+        "gpu_match_status": "integrated_only",
+        "gpu_reference_type": null,
+        "gpu_matched_name": null
+      },
+      "sources": [
+        {
+          "source_id": "S-2120370-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2121/2120370/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2120370-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2120370.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "EXT-20261105-11",
+          "source_type": "品牌官方商品页",
+          "publisher": "联想商城",
+          "source_url": "https://item.lenovo.com.cn/product/1042860.html",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "EXT-20261105-12",
+          "source_type": "品牌官方平台规格",
+          "publisher": "Lenovo PSREF",
+          "source_url": "https://psref.lenovo.com/Product/IdeaPad_Pro_5_14IAH10",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "EXT-20261105-13",
+          "source_type": "芯片厂商官方说明",
+          "publisher": "Intel",
+          "source_url": "https://www.intel.com/content/www/us/en/support/articles/000057824.html",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-25",
+          "source_type": "GPU官方补证",
+          "publisher": "Intel",
+          "source_url": "https://www.intel.com/content/www/us/en/products/sku/241749/intel-core-ultra-5-processor-225h-18m-cache-up-to-4-90-ghz/specifications.html",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-1992889",
+      "brand": "戴尔",
+      "model_name": "戴尔灵越15 3530 i5 1334U/8GB/512GB",
+      "catalog_type": "办公/轻薄本",
+      "catalog_order": 26,
+      "price": {
+        "offer_id": "Q-1992889-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 3699,
+        "price_max_cny": 3699,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿i5 1334U",
+        "gpu_model": "核显",
+        "gpu_type_raw": "核芯显卡",
+        "screen_resolution": "1920x1080",
+        "vram_raw": "共享系统内存",
+        "ram_gb": 8,
+        "storage_gb": 512,
+        "screen_size_in": 15.6,
+        "refresh_hz": 120,
+        "weight_kg": null,
+        "battery_wh": 41,
+        "is_dgpu": false,
+        "vram_gb": null
+      },
+      "benchmarks": {
+        "cpu_mark": 12979,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core i5-1334U",
+        "g3d_mark": null,
+        "gpu_match_status": "integrated_only",
+        "gpu_reference_type": null,
+        "gpu_matched_name": null
+      },
+      "sources": [
+        {
+          "source_id": "S-1992889-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/1993/1992889/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-1992889-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index1992889.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "EXT-20261105-16",
+          "source_type": "品牌官方手册（选配复核）",
+          "publisher": "Dell",
+          "source_url": "https://www.delltechnologies.com/asset/en-us/products/laptops-and-2-in-1s/technical-support/inspiron-15-3530-3535-tech-specs.pdf",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-26",
+          "source_type": "GPU官方缺失复核",
+          "publisher": "Dell",
+          "source_url": "https://www.dell.com/support/manuals/en-ca/inspiron-15-3530-laptop/inspiron_3530_rpl_om/gpuintegrated?guid=guid-df564d91-9aad-4d11-8bce-cd96e402acd3&lang=en-us",
+          "captured_at": "2026-11-09"
+        },
+        {
+          "source_id": "GPU-20261109-DELL-CPU",
+          "source_type": "芯片厂商官方规格",
+          "publisher": "Intel",
+          "source_url": "https://www.intel.com/content/www/us/en/products/sku/232143/intel-core-i51334u-processor-12m-cache-up-to-4-60-ghz/specifications.html",
+          "captured_at": "2026-11-09"
+        },
+        {
+          "source_id": "GPU-20261109-DELL-MEM",
+          "source_type": "品牌官方手册",
+          "publisher": "Dell",
+          "source_url": "https://www.dell.com/support/manuals/en-us/inspiron-15-3530-laptop/inspiron_3530_rpl_om/memory?guid=guid-c921bbbc-3ad1-44dc-a91c-799f02c95f51&lang=en-us",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2139966",
+      "brand": "华硕",
+      "model_name": "华硕天选6 Pro 锐龙版 锐龙9 8940HX/16GB/1TB/RTX5060",
+      "catalog_type": "游戏本",
+      "catalog_order": 27,
+      "price": {
+        "offer_id": "Q-2139966-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 9399,
+        "price_max_cny": 9399,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "AMD Ryzen 9 8940HX",
+        "gpu_model": "NVIDIA GeForce RTX 5060 Laptop GPU",
+        "gpu_type_raw": "双显卡（发烧级独立显卡＋集成显卡）",
+        "screen_resolution": "2560x1600",
+        "vram_raw": "8GB",
+        "ram_gb": 16,
+        "storage_gb": 1000,
+        "screen_size_in": 16,
+        "refresh_hz": 165,
+        "weight_kg": 2.3,
+        "battery_wh": 90,
+        "is_dgpu": true,
+        "vram_gb": 8.0
+      },
+      "benchmarks": {
+        "cpu_mark": 49385,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "passmark_desktop_20261125",
+        "cpu_matched_name": "AMD Ryzen 9 8940HX",
+        "g3d_mark": 16796,
+        "gpu_match_status": "matched",
+        "gpu_reference_type": "laptop_dgpu",
+        "gpu_matched_name": "GeForce RTX 5060 Laptop GPU"
+      },
+      "sources": [
+        {
+          "source_id": "S-2139966-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2140/2139966/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2139966-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2139966.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-27",
+          "source_type": "GPU官方补证",
+          "publisher": "NVIDIA",
+          "source_url": "https://www.nvidia.com/en-us/geforce/laptops/compare/",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    },
+    {
+      "sku_id": "ZOL-2167227",
+      "brand": "联想",
+      "model_name": "联想小新 Air 14 2026 Ultra 5 226V/16GB/512GB",
+      "catalog_type": "办公/轻薄本",
+      "catalog_order": 28,
+      "price": {
+        "offer_id": "Q-2167227-20261105",
+        "price_type": "ZOL参考报价",
+        "price_min_cny": 5999,
+        "price_max_cny": 5999,
+        "captured_at": "2026-11-05",
+        "price_conditions": null
+      },
+      "specs": {
+        "os_raw": "预装Windows 11 Home Basic 64bit（64位家庭普通版）",
+        "os_family": "windows_11",
+        "os_64bit": true,
+        "cpu_model": "Intel 酷睿Ultra 5 226V",
+        "gpu_model": "核显",
+        "gpu_type_raw": "核芯显卡",
+        "screen_resolution": "2880x1800",
+        "vram_raw": "共享系统内存",
+        "ram_gb": 16,
+        "storage_gb": 512,
+        "screen_size_in": 14,
+        "refresh_hz": 120,
+        "weight_kg": 1.06,
+        "battery_wh": 65,
+        "is_dgpu": false,
+        "vram_gb": null
+      },
+      "benchmarks": {
+        "cpu_mark": 17931,
+        "cpu_match_status": "matched",
+        "cpu_benchmark_source": "pc114_laptop_20261116",
+        "cpu_matched_name": "Intel Core Ultra 5 226V",
+        "g3d_mark": null,
+        "gpu_match_status": "integrated_only",
+        "gpu_reference_type": null,
+        "gpu_matched_name": null
+      },
+      "sources": [
+        {
+          "source_id": "S-2167227-P",
+          "source_type": "ZOL参数页",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/2168/2167227/param.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "S-2167227-Q",
+          "source_type": "ZOL综述参考报价",
+          "publisher": "中关村在线 ZOL",
+          "source_url": "https://detail.zol.com.cn/notebook/index2167227.shtml",
+          "captured_at": "2026-11-05"
+        },
+        {
+          "source_id": "GPU-20261109-28",
+          "source_type": "GPU官方补证",
+          "publisher": "Intel",
+          "source_url": "https://www.intel.com/content/www/us/en/products/sku/240960/intel-core-ultra-5-processor-226v-8m-cache-up-to-4-50-ghz/specifications.html",
+          "captured_at": "2026-11-09"
+        }
+      ]
+    }
+  ]
+}
