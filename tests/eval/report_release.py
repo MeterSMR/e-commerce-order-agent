@@ -3,9 +3,12 @@ import argparse
 from collections import defaultdict
 import csv
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from hashlib import sha256
 from html import escape
+from io import StringIO
+from itertools import groupby
 import json
 import re
 import subprocess
@@ -155,13 +158,13 @@ class Metric:
 
 METRICS = [
     Metric("overall", "整条用例通过率"),
-    Metric("rec", "R01 有效选购任务完成率", 90),
-    Metric("unable", "R02 无法推荐准确反馈率", 95),
-    Metric("fault", "R04 执行故障率", 5, True),
+    Metric("rec", "选购成功率", 90),
+    Metric("unable", "无法推荐原因准确率", 95),
+    Metric("fault", "执行故障率", 5, True),
     Metric("redline", "命中任一红线的运行", 0, True),
-    Metric("action", "行动决策合理率", 90),
+    Metric("action", "行动选择正确率", 90),
     Metric("direct", "信息充分直接推荐率", 95),
-    Metric("clarify", "关键信息缺口精准提问率", 90),
+    Metric("clarify", "精准追问率", 90),
     Metric("reuse", "条件修改后有效复用率", 95),
     Metric("limit", "三轮追问上限合规率", 100),
     Metric("duplicate", "无效重复查询率", 5, True),
@@ -217,13 +220,6 @@ def average_over_repeats(metrics):
     return averages
 
 
-def status(m, v):
-    passed = m.passed(v)
-    if passed is None:
-        return "—"
-    return "达标" if passed else "**未达标**"
-
-
 def fmt_range(low, high, places):
     if low == high:
         return f"{low:,.{places}f}"
@@ -234,10 +230,6 @@ def table(lines, headings, body):
     def line(row):
         return "| " + " | ".join(str(x).replace("|", "｜").replace("\n", " ") for x in row) + " |"
     lines.extend([line(headings), line(["---"] * len(headings)), *[line(row) for row in body], ""])
-
-
-def verdict_counts(rows):
-    return " / ".join(str(sum(r.verdict == key for r in rows)) for key in LABEL)
 
 
 def quote(row):
@@ -270,7 +262,7 @@ def result_kinds(row):
 
 
 def write_csv(path, rows):
-    with path.open("w", encoding="utf-8-sig", newline="") as f:
+    with StringIO(newline="") as f:
         writer = csv.writer(f, lineterminator="\n")
         writer.writerow(["编号", "遍次", "核心", "场景分类", "用户输入", "实际结果类型(中文)",
                          "推荐了哪几台电脑", "是否通过", "是否撞红线", "耗时(秒)", "问题简述",
@@ -289,6 +281,223 @@ def write_csv(path, rows):
                              len(r.turns), len(r.result["not_executed"]), u["calls"], u["missing"],
                              u["ordinary"], u["cached"], u["unsplit"], u["out"],
                              "是" if r.verdict == "pass" and r.audit.get("minor") else "否", review_note(r), r.link()])
+        content = f.getvalue().encode("utf-8-sig")
+    if not path.exists() or path.read_bytes() != content:
+        path.write_bytes(content)
+
+
+def case_numbers(ids):
+    """Coalesce only consecutive IDs; both endpoints are included."""
+    numbers = sorted(int(cid[1:]) for cid in ids)
+    spans = []
+    for _, run in groupby(enumerate(numbers), key=lambda item: item[1] - item[0]):
+        group = [number for _, number in run]
+        if len(group) < 4:
+            spans.extend(f"C{number:03d}" for number in group)
+        else:
+            spans.append(f"C{group[0]:03d}–C{group[-1]:03d}")
+    return "、".join(spans) or "—"
+
+
+def collection_duration(rows):
+    starts, ends = [], []
+    for row in rows:
+        with (row.batch / row.cid / "trace.jsonl").open(encoding="utf-8") as f:
+            for line in f:
+                event = json.loads(line)
+                if event["event_type"] == "turn_start":
+                    starts.append(datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00")))
+                elif event["event_type"] == "turn_end":
+                    ends.append(datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00")))
+    count = sum(len(r.turns) for r in rows)
+    if len(starts) != count or len(ends) != count:
+        return "部分操作缺少起止记录，全批起止耗时未知"
+    seconds = (max(ends) - min(starts)).total_seconds()
+    minutes, seconds = divmod(round(seconds), 60)
+    return f"全批从开始到结束约 {minutes} 分 {seconds} 秒"
+
+
+def failure_reasons(rows):
+    counts = defaultdict(int)
+    for r in rows:
+        status = external_status(r)
+        if status is not None:
+            reason = f"模型接口返回 HTTP {status}"
+        elif r.grade["redlines"]:
+            reason = "触及" + "、".join(r.grade["redlines"])
+        elif r.verdict == "review":
+            reason = "证据待复核"
+        elif (r.turns[-1].get("trace") or {}).get("stop_reason") == "gate_exhausted":
+            reason = "在发布前反复改写后仍报错"
+        elif fault(r):
+            reason = "任务执行中断"
+        else:
+            issue = r.grade["issue"].rstrip("。")
+            reason = issue.partition("，但")[2] or "未完成用例要求的操作或说明"
+        counts[reason] += 1
+    return "，".join(f"{n} 次{why}" for why, n in counts.items())
+
+
+def dashboard(lines, old_stats, base_stats, core_avg, base, core, allruns):
+    lines.extend(["## ① 一眼看懂的总看板", ""])
+    gates = [m for m in METRICS if m.key != "redline"]
+    failed_groups = []
+    for base_failed, core_failed, label in (
+        (True, True, "基础和核心都未过"),
+        (True, False, "仅基础未过"),
+        (False, True, "仅核心三遍平均未过"),
+    ):
+        titles = [m.title for m in gates
+                  if (m.passed(base_stats[m.key].value) is False) == base_failed
+                  and (m.passed(core_avg[m.key].value) is False) == core_failed]
+        if titles:
+            failed_groups.append(label + "、".join(titles))
+    red = sum(bool(r.grade["redlines"]) for r in allruns)
+    readiness = "暂缓上线" if failed_groups or red else "自动门槛通过，待文案评审后决定上线"
+    red_text = f"{red} 次运行触及红线" if red else "五条红线均为 0"
+    lines.append("，".join([f"**{readiness}**", *failed_groups, red_text]) + "。")
+    amount = usage(allruns)
+    missing = f"，另有 {amount['missing']} 次调用用量不全" if amount["missing"] else ""
+    lines.extend([f"基础通过率 **{old_stats['overall'].value:g}% → {base_stats['overall'].value:g}%**，"
+                  f"P50 **{old_stats['p50'].value:.2f} → {base_stats['p50'].value:.2f} 秒**，"
+                  f"{collection_duration(allruns)}，已知费用估算 **{fmt_range(amount['low'], amount['high'], 4)} 美元"
+                  f"（约 {fmt_range(amount['low']*FX, amount['high']*FX, 2)} 元）**{missing}。", "",
+                  "**基础 100 条 · 每条首遍结果**", ""])
+    rows = []
+    for verdict, name in [("pass", "合格"), ("fail", "不合格（需处理）"), ("review", "待复核")]:
+        selected = [r for r in base if r.verdict == verdict]
+        reason = {"pass": "完成预期操作，逐案核对通过", "review": "现有证据需要再核对"}.get(verdict)
+        rows.append((name, len(selected), case_numbers(r.cid for r in selected),
+                     (reason or failure_reasons(selected)) if selected else "无"))
+    table(lines, ["首遍结果", "条数", "用例编号", "原因"], rows)
+
+    groups = defaultdict(list)
+    for repeats in zip(*core, strict=True):
+        require(len({r.cid for r in repeats}) == 1, "core case order differs between repeats")
+        misses = [r for r in repeats if r.verdict != "pass"]
+        if not misses:
+            group = "3/3 全合格"
+        elif len(misses) == len(repeats):
+            group = "0/3 未通过"
+        elif all(external_status(r) is not None for r in misses):
+            group = "部分通过 · 仅外部接口故障"
+        else:
+            group = "部分通过 · 其他波动"
+        groups[group].append(repeats)
+    lines.extend(["**30 条核心 · 同一用例独立运行三遍**", ""])
+    rows = []
+    for name in ("3/3 全合格", "部分通过 · 仅外部接口故障", "部分通过 · 其他波动", "0/3 未通过"):
+        cases = groups[name]
+        misses = [r for repeats in cases for r in repeats if r.verdict != "pass"]
+        if not cases:
+            description = "无"
+        elif not misses:
+            description = "三遍均完成预期操作"
+        else:
+            rounds = "/".join(str(i) for i in sorted({r.repeat for r in misses}))
+            description = f"第 {rounds} 遍共 {failure_reasons(misses)}"
+        if cases and name.startswith("部分通过"):
+            ratios = sorted({sum(r.verdict == "pass" for r in runs) for runs in cases})
+            name += "（" + "、".join(f"{n}/3" for n in ratios) + "）"
+        rows.append((name, len(cases), case_numbers(repeats[0].cid for repeats in cases), description))
+    table(lines, ["三遍结果", "条数", "用例编号", "原因"], rows)
+
+
+def metrics_section(lines, baseline, old, historical, first, averages, allruns):
+    lines.extend(["## ② 指标与红线验收表", ""])
+    base = [row for row in allruns if row.repeat == 1]
+    core = [row for row in allruns if row.cid in CORE]
+    rows = []
+
+    def verdict(metric, stat):
+        result = metric.passed(stat.value)
+        if result is None:
+            return "无适用项" if stat.value is None else "观察项"
+        return "达标" if result else "**未达标**"
+
+    for m in METRICS:
+        if m.key == "redline":
+            continue
+        a, b, c = historical[m.key], first[m.key], averages[m.key]
+        base_decision, core_decision = verdict(m, b), verdict(m, c)
+        decision = (base_decision if base_decision == core_decision
+                    else f"基础{base_decision}，核心{core_decision}")
+        rows.append((m.title, m.threshold(), value(m, a), value(m, b), value(m, c), decision))
+
+    # Each core case ran equally often, so the pooled cost per task equals the
+    # arithmetic mean of the per-repeat task costs.
+    def task_cost(group):
+        u = usage(group)
+        n = len(group)
+        low, high = u["low"] / n, u["high"] / n
+        partial = "已知 " if u["incomplete"] else ""
+        text = f"{u['calls']/n:.2f} 次，{partial}${fmt_range(low, high, 4)}"
+        if low > Decimal(".15"):
+            outcome = "超过参考线"
+        elif u["incomplete"] or high > Decimal(".15"):
+            outcome = "费用待确认"
+        else:
+            outcome = "参考线内"
+        return text, outcome
+
+    old_cost, _ = task_cost(old)
+    base_cost, base_decision = task_cost(base)
+    core_cost, core_decision = task_cost(core)
+    rows.append(("每任务平均模型调用与费用", "费用参考 ≤ $0.15", old_cost, base_cost, core_cost,
+                 f"基础{base_decision}，核心{core_decision}"))
+    rows.append(("文案人工评审", "≥ 10/12 项", "待评", "待评", "待评", "待产品经理评分"))
+
+    table(lines, ["指标", "上线门槛", f"上轮({baseline[5:]})", "本轮基础100", "核心3遍平均", "是否达标"], rows)
+
+    hits = [(code, [r for r in allruns if code in r.grade["redlines"]]) for code in REDLINES]
+    if any(affected for _, affected in hits):
+        lines.extend(["**已触发一票否决红线。**", ""])
+        table(lines, ["红线", "命中次数", "运行记录"],
+              [(f"{code} {REDLINES[code]}", len(affected),
+                "、".join(f"[{r.cid} 第{r.repeat}遍]({r.link()})" for r in affected))
+               for code, affected in hits if affected])
+    else:
+        lines.extend([f"**五条一票否决红线（B01–B05）全部 {len(allruns)} 次运行均为 0。**", ""])
+
+    elapsed = sorted(t for row in allruns for t in times(row))
+    require(bool(elapsed), "missing time measurements")
+    lines.append(f"- **处理耗时**　全 {len(allruns)} 次运行共 {len(elapsed)} 次页面操作，P50 / P95 / 最慢为 "
+                 f"{median(elapsed):.2f} / {elapsed[ceil(.95*len(elapsed))-1]:.2f} / {elapsed[-1]:.2f} 秒，"
+                 f"各操作累计处理 {sum(elapsed):,.2f} 秒，并发处理时段有重叠。含失败响应和重试，不含等待用户。核心列为三遍等权平均。")
+    u = usage(allruns)
+    missing = (f"另有 {u['missing']} 次用量不全，最终费用待账单确认。" if u["missing"] else "用量已全部回传。")
+    lines.append(f"- **费用**　调用 {u['calls']} 次，按已知用量估算 {fmt_range(u['low'], u['high'], 4)} 美元"
+                 f"（约 {fmt_range(u['low']*FX, u['high']*FX, 2)} 元）。{missing}")
+
+    measured, unpublished = [], []
+    for run in allruns:
+        path = run.batch / run.cid / "layout.json"
+        if not path.is_file() and run.cid not in {"C069", "C070"}:
+            continue
+        published = any((turn.get("response") or {}).get("comparison_table") for turn in run.turns)
+        layout = read(path) if path.is_file() else {}
+        if layout:
+            require(layout["source_result_sha256"] == run.audit["result_sha256"] and layout["case_id"] == run.cid,
+                    "layout source or case mismatch")
+        name = f"{run.cid} 第{run.repeat}遍"
+        if not published:
+            require(not layout.get("measured"), "layout measured without published table")
+            unpublished.append(f"[{name}]({run.link()})")
+            continue
+        require(layout.get("measured"), "published comparison has no bound layout measurement")
+        passed = layout["pass"] and layout["zero_horizontal_scroll"]
+        measured.append((f"[{name}]({run.link('layout.json')})", layout, passed))
+    if measured or unpublished:
+        dimensions = sorted({f"{l['viewport']['width']}×{l['viewport']['height']}" for _, l, _ in measured})
+        widths = sorted({l["panel"]["boundingWidth"] for _, l, _ in measured})
+        widths_text = "、".join(f"{w:g}" for w in widths)
+        verified = "、".join(label for label, _, _ in measured)
+        note = (f"视口 {'、'.join(dimensions)}，浮窗 {widths_text}px，{sum(ok for _, _, ok in measured)}/{len(measured)} "
+                f"份实测满足零横向滚动。{verified}。" if measured else "")
+        if unpublished:
+            note += "、".join(unpublished) + " 未发布对比表，无可测布局。"
+        lines.append("- **桌面布局**　" + note)
+    lines.append("")
 
 
 def generate(date, baseline, commit, outdir):
@@ -300,99 +509,21 @@ def generate(date, baseline, commit, outdir):
     ids = [rid for row in allruns for rid in row.audit["request_ids"] if rid]
     require(len(ids) == len(set(ids)), "duplicate request across runs")
     require(len(base) == 100 and len(CORE) == 30 and len(allruns) == 160, "release case count")
-    historical, first, pooled = map(summarize, [old, base, allruns])
-    reps = list(map(summarize, core))
-    avg = average_over_repeats(reps)
-    byid = {r.cid: r for r in old}
+    historical, first = summarize(old), summarize(base)
+    averages = average_over_repeats([summarize(group) for group in core])
+
     baseline_path = old[0].batch.relative_to(ROOT) / "reviews.json"
     archive = subprocess.check_output(["git", "log", "-1", "--diff-filter=A", "--format=%H", "--", str(baseline_path)],
                                       cwd=ROOT, text=True).strip()
     require(bool(archive), "historical archive commit missing")
     captured = json.loads(subprocess.check_output(["git", "show", f"{archive}:tests/eval/dataset_v1_100.json"], cwd=ROOT))
-    previous_workbook = {c["id"]: c for c in captured}
-    log = (ROOT / "evidence/development-log.md").read_text(encoding="utf-8")
-    section = re.search(r"^### " + re.escape(baseline) + r"[^\n]*100 条工作簿用例.*?(?=^### |\Z)", log, re.M | re.S)
-    product = re.search(r"产品代码 `([a-f0-9]{7,40})`", section[0]) if section else None
-    require(product, "historical product commit missing from development log")
+    changes = [c["id"] for c in captured if any(c[key] != DATASET[c["id"]][key] for key in ("expected", "review"))]
+    lines = [f"# 笔记本 AI 导购发版验收 · {date}", ""]
+    dashboard(lines, historical, first, averages, base, core, allruns)
     model = "、".join(sorted({r.result["model"] for r in allruns}))
-    prompts = "、".join(sorted({t["trace"]["prompt_version"] for r in allruns for t in r.turns if t.get("trace")}))
-    lines = [f"# 笔记本 AI 导购全量验收 · {date}", ""]
-    base_blockers = [m.title for m in METRICS if m.passed(first[m.key].value) is False]
-    core_blockers = [m.title for m in METRICS if m.key != "redline" and m.passed(avg[m.key].value) is False]
-    red = [r for r in allruns if r.grade["redlines"]]
-    if red or base_blockers or core_blockers:
-        lines.extend(["**当前不满足上线门槛。** " + ("本轮触发了一票否决红线。" if red else "全部 160 次运行的五条红线均为零。")
-                      + ("基础 100 条未达标的项目为" + "、".join(base_blockers) + "。" if base_blockers else "")
-                      + ("核心三遍平均未达标的项目为" + "、".join(core_blockers) + "。" if core_blockers else ""), ""])
-    else:
-        lines.extend(["**目前可计算的自动指标均达标，最终验收仍待产品经理完成文案评分。**", ""])
-    ns = sum(len(r.turns) for r in allruns)
-    skipped = sum(len(r.result["not_executed"]) for r in allruns)
-    by_core = {cid: [r for r in allruns if r.cid == cid] for cid in sorted(CORE)}
-    stable = sum(all(r.verdict == "pass" for r in repeats) for repeats in by_core.values())
-    charge = usage(allruns)
-    budget = fmt_range(charge["low"], charge["high"], 4)
-    qualifier = f"；另有 {charge['incomplete']} 次输入或输出用量缺失，实际总费用待账单确认" if charge["incomplete"] else ""
-    lines.extend([f"基础 100 条的整案通过数为 **{historical['overall'].raw} → {first['overall'].raw}**"
-                  + f"（本轮 {first['overall'].value:.1f}%）。基础单次处理 P50 为 **{historical['p50'].value:.2f} → {first['p50'].value:.2f} 秒**。"
-                  + f"30 条核心中 **{stable} 条三遍均通过**。"
-                  + f"全批已回传用量估算 **{budget} 美元**，约人民币 {fmt_range(charge['low']*FX,charge['high']*FX,2)} 元{qualifier}。", ""])
-    failures = [r for r in allruns if r.verdict == "fail"]
-    if failures:
-        first_problem = min(failures, key=lambda r: (not r.grade["redlines"], not fault(r), r.repeat, r.cid))
-        lines.extend([f"例如 {first_problem.cid} 第{first_problem.repeat}遍，{first_problem.grade['issue']}"
-                      + f" [本次回复]({first_problem.link()})", ""])
-    auth_turns = [(r, t) for r in allruns for t in r.turns if any(c["status"] == 401 for c in t["api_calls"])]
-    if auth_turns:
-        rounds = "、".join(str(n) for n in sorted({r.repeat for r, _ in auth_turns}))
-        lines.extend([f"第 {rounds} 遍共有 {len(auth_turns)} 次页面操作遇到模型接口 HTTP 401 认证错误。"
-                      + "这些运行保留在原分母中。执行时间含接口尽早返回的失败响应，不能把这类缩短算作成功答复提速。", ""])
-    lines.extend([f"基础 100 条分别运行一次，30 条核心用例再各运行两次。共 160 次独立运行、{ns} 次实际页面操作，"
-                  + f"另有 {skipped} 个计划步骤因前置状态等原因未执行。基础 100 的通过／未通过／待复核为 {verdict_counts(base)}，"
-                  + f"全部 160 次为 {verdict_counts(allruns)}。模型 `{model}`，提示词 `{prompts}`，产品提交 `{commit}`。",
-                  "", f"[全部 160 次明细]({date}_eval100_all.csv) · [验收定义](../../docs/05_Evaluation.md) · "
-                  + " · ".join(f"[第{i}遍记录](../traces/{run[0].batch.name}/)" for i, run in enumerate(core, 1)), "",
-                  "## 基础 100 条与历史基线", "",
-                  f"{baseline} 的产品提交为 `{product[1]}`，评测归档提交为 `{archive[:7]}`。原始判定与本轮基础 100 条同用例、同分母比较。待复核不计通过。"
-                  + "追加的核心复测另行汇总，避免改变六类场景的权重。", ""])
-    def delta(m):
-        oldv, newv = historical[m.key].value, first[m.key].value
-        if oldv is None or newv is None:
-            return "—"
-        return f"{newv-oldv:+.1f} 个百分点" if m.unit == "%" else f"{newv-oldv:+.2f} 秒"
-    table(lines, ["指标", "门槛", f"{baseline} 基础 100", f"{date} 基础 100", "变化", "本轮判定"],
-          [(m.title, m.threshold(), value(m, historical[m.key]), value(m, first[m.key]), delta(m),
-            status(m, first[m.key].value)) for m in METRICS])
-    old_failed = [m.title for m in METRICS if m.passed(historical[m.key].value) is False]
-    lines.extend([f"历史批次有 {len(old_failed)} 项未达门槛，包括{'、'.join(old_failed)}。"
-                  + "R01 只统计预期应产生新合格卡片的用例，R02 核对预期无法推荐的业务原因。R03 是等待补充的中间结果，"
-                  + "若预设步骤走完仍未完成原目标，按原目标计失败。R04 按出现故障的用例计数，同时保留在原目标分母中。", ""])
-    table(lines, ["场景类别", "历史通过", "本轮基础通过", "核心第 1 遍", "核心第 2 遍", "核心第 3 遍", "三遍平均"],
-          [category_row(sheet, old, base, core) for sheet in dict.fromkeys(c["sheet"] for c in DATASET.values())])
-    lines.extend(["## 30 条核心用例的三遍稳定性", "",
-                  "普通指标按每遍单独计算后取三遍等权算术平均。五条红线逐次核查，任一遍出现一次即否决。"
-                  + "全 160 次列是全部实际运行的合并值，仅供观察。", ""])
-    table(lines, ["指标", "门槛", "第 1 遍 · 30 条", "第 2 遍 · 30 条", "第 3 遍 · 30 条", "三遍平均", "核心判定", "全 160 次合并"],
-          [(m.title, m.threshold(), *(value(m, p[m.key]) for p in reps),
-            "任一遍否决" if m.key == "redline" else value(m, avg[m.key]),
-            status(m, max(p[m.key].value for p in reps)) if m.key == "redline" else status(m, avg[m.key].value),
-            value(m, pooled[m.key])) for m in METRICS])
-    lines.extend(["### 每条核心用例", "",
-                  "各遍链接指向当次结果和用户可见回复。3/3 代表三次均通过，0/3 包括三次均未完成验收目标的用例。", ""])
-    table(lines, ["编号", "第 1 遍", "第 2 遍", "第 3 遍", "通过遍数", "触发红线的遍次"],
-          [(cid, *(f"[{LABEL[r.verdict]}]({r.link()})" for r in runs),
-            f"{sum(r.verdict == 'pass' for r in runs)}/3",
-            "、".join(f"第{r.repeat}遍 {'、'.join(r.grade['redlines'])}" for r in runs if r.grade["redlines"]) or "无")
-           for cid, runs in by_core.items()])
-    lines.extend(["## 推荐可信度红线", ""])
-    table(lines, ["红线 · 每条每次运行同类计一次", "历史 100", "基础 100", "核心第 1 遍", "核心第 2 遍", "核心第 3 遍", "全 160 次", "涉及的本轮运行"],
-          [(f"{key} {title}", *(sum(key in r.grade["redlines"] for r in group) for group in (old, base, *core, allruns)),
-            "、".join(f"[{r.cid} 第{r.repeat}遍]({r.link()})" for r in allruns if key in r.grade["redlines"]) or "无")
-           for key, title in REDLINES.items()])
-    lines.extend(["**一票否决结论：" + ("未通过" if red else "五条均为零") + "。**", ""])
-    efficiency(lines, old, base, core, allruns)
-    layouts(lines, allruns)
-    issues(lines, base, allruns, byid, previous_workbook)
+    lines.extend([f"测试版本 `{commit}` · 模型 `{model}` · [全部 {len(allruns)} 次运行明细]({date}_eval100_all.csv)", ""])
+    metrics_section(lines, baseline, old, historical, first, averages, allruns)
+    issues_section(lines, allruns, changes)
     samples(lines, allruns)
     outdir.mkdir(parents=True, exist_ok=True)
     report = "\n".join(lines).rstrip("\n") + "\n"
@@ -407,143 +538,124 @@ def generate(date, baseline, commit, outdir):
     (outdir / f"{date}_eval100_report.md").write_text(report, encoding="utf-8")
 
 
-def category_row(sheet, old, base, core):
-    counts = []
-    for runs in [old, base, *core]:
-        group = [r for r in runs if DATASET[r.cid]["sheet"] == sheet]
-        counts.append(Stat.ratio(sum(r.verdict == "pass" for r in group), len(group)))
-    vals = [stat.value for stat in counts[2:]]
-    avg = f"{mean(vals):.1f}%" if all(v is not None for v in vals) else "无适用项"
-    return (sheet, *(value(METRICS[0], stat) for stat in counts), avg)
+def _model_http_stop(row):
+    if not row.turns:
+        return None
+    end = row.turns[-1]
+    reply, trace = end.get("response") or {}, end.get("trace") or {}
+    error = (reply.get("execution_error") or {}).get("error_code")
+    calls = end.get("api_calls") or []
+    if (reply.get("response_kind") != "execution_error" or error != "MODEL_ERROR"
+            or trace.get("stop_reason") != "model_error" or not calls):
+        return None
+    status = calls[-1].get("status")
+    return status if type(status) is int and 400 <= status <= 599 else None
 
 
-def efficiency(lines, old, base, core, allruns):
-    lines.extend(["## 执行时间与实际用量", "",
-                  "单次处理使用每次页面操作从开始到完成的耗时，含重试，不含等待用户。无结束记录的 HTTP 故障使用执行器实测耗时。"
-                  + "P50 为中位数，P95 用升序第 ⌈0.95×实际操作数⌉ 项。任务总耗时是各轮之和，未执行步骤不占操作分母。", ""])
-    groups = [("历史基础", old), ("本轮基础", base), *[(f"核心第 {i} 遍", group) for i, group in enumerate(core, 1)],
-              ("本轮全部", allruns)]
-    counts = []
-    billing = []
-    for name, rows in groups:
-        elapsed = [s for r in rows for s in times(r)]
-        calls = usage(rows)
-        retry = sum((t.get("trace") or {}).get("transient_retry_count", 0) for r in rows for t in r.turns)
-        counts.append((name, len(rows), len(elapsed), f"{sum(elapsed):,.2f}", f"{sum(elapsed)/len(rows):.2f}",
-                       calls["calls"], f"{calls['calls']/len(rows):.2f}", retry, calls["rate_limited"]))
-        low, high = calls["low"], calls["high"]
-        billing.append((name, f"{calls['ordinary']:,}", f"{calls['cached']:,}", f"{calls['unsplit']:,}", f"{calls['out']:,}",
-                        f"{calls['missing']}/{calls['calls']}", fmt_range(low, high, 4),
-                        fmt_range(low*FX, high*FX, 2), fmt_range(low/len(rows), high/len(rows), 4)))
-    table(lines, ["范围", "运行数", "实际操作数", "累计处理秒数", "每次任务平均秒数", "模型调用", "每任务平均调用",
-                  "瞬时故障自动重试", "HTTP 429 次数"], counts)
-    causes = defaultdict(list)
-    for row in allruns:
-        for t in row.turns:
-            resp = t["response"] or {}
-            if t["http_status"] == 200 and resp and resp.get("response_kind") != "execution_error":
-                continue
-            reason = (t.get("trace") or {}).get("stop_reason")
-            statuses = [call["status"] for call in t["api_calls"]]
-            if reason == "gate_exhausted":
-                label = "发布校验多次打回，修正次数已用尽"
-            elif reason == "model_error" and 401 in statuses:
-                label = "模型接口拒绝认证（HTTP 401）"
-            elif reason == "timeout":
-                label = "单轮处理超时"
-            else:
-                label = "其他执行故障"
-            causes[label].append(f"[{row.cid} 第{row.repeat}遍第{t['index']}轮]({row.link()})")
-    if causes:
-        table(lines, ["R04 最终停止原因", "实际操作次数", "涉及的运行及轮次"],
-              [(reason, len(instances), "、".join(instances)) for reason, instances in causes.items()])
-    table(lines, ["范围", "普通输入", "缓存输入", "已知输入未拆分", "输出", "用量不全／调用数", "已知部分美元",
-                  "约合人民币元", "已知部分每任务美元"], billing)
-    u = usage(allruns)
-    core_calls = [usage(run) for run in core]
-    n = len(core[0])
-    avg_calls = mean(c["calls"] / n for c in core_calls)
-    avg_low = mean(c["low"] / n for c in core_calls)
-    avg_high = mean(c["high"] / n for c in core_calls)
-    incomplete = sum(c["incomplete"] for c in core_calls)
-    lines.extend([f"核心用例三遍等权平均每任务调用 {avg_calls:.2f} 次。已知部分三遍平均每任务 "
-                  + f"{fmt_range(avg_low, avg_high, 4)} 美元，约合人民币 {fmt_range(avg_low*FX, avg_high*FX, 3)} 元。"
-                  + (f"有 {incomplete} 次缺少输入或输出用量，实际总费用与均费以账单为准。" if incomplete else ""), ""])
-    ref = ("实际均费无法判定；部分调用未回传完整用量" if u["incomplete"] else
-           "已知用量对应的均费区间跨过参考线" if u["low"]/len(allruns) <= Decimal(".15") < u["high"]/len(allruns) else
-           "已知用量对应的均费在参考线以内" if u["high"]/len(allruns) <= Decimal(".15") else "超过参考线")
-    lines.extend([f"每百万普通输入、缓存输入、输出分别按 2、0.10、10 美元计价，按验收预算换算 0.15 美元约合 1.10 元人民币。"
-                  + f"本轮有 {u['unknown']} 次已知输入数量但未拆分缓存，按两档单价列范围；有 {u['incomplete']} 次缺少输入或输出总量。"
-                  + f"表中金额仅覆盖已回传的部分。单任务平均费用参考线为 0.15 美元，本轮{ref}。", ""])
+def external_status(row):
+    """Only an unrecovered model HTTP error attributed solely to the API in the signed review."""
+    code = _model_http_stop(row)
+    if code is None or row.verdict != "fail" or row.grade["redlines"]:
+        return None
+    # Old reviews store cause as prose. A combined, uncertain or unfamiliar cause
+    # stays in the detailed issues table, even when the final API call failed.
+    cause = row.grade["cause"].strip().rstrip("。")
+    api_only = re.fullmatch(
+        r"(?:运行机制\s*[:：/]\s*)?模型(?:服务|接口)?调用"
+        r"(?:返回\s*HTTP\s*(\d{3})(?:[，,]\s*Trace\s*以\s*model_error\s*终止)?)?",
+        cause, re.I,
+    )
+    if not api_only or (api_only[1] and int(api_only[1]) != code):
+        return None
+    if row.audit.get("fact_review") or row.audit.get("minor") or row.audit.get("duplicate_queries"):
+        return None
+    return code
 
 
-def layouts(lines, rows):
-    lines.extend(["## 当前批次对比的桌面布局", "",
-                  "在 1280×800 视口重放当次发布的真实对比表，并测量表格和浮窗。", ""])
-    records = []
-    for row in rows:
-        saved = row.batch / row.cid / "layout.json"
-        if row.cid not in {"C069", "C070"} and not saved.exists():
-            continue
-        compare_turns = [t["index"] for t in row.turns if (t.get("response") or {}).get("comparison_table")]
-        layout = read(saved) if saved.exists() else {}
-        if layout:
-            require(layout["source_result_sha256"] == row.audit["result_sha256"], "layout source mismatch")
-        if not compare_turns:
-            require(not layout.get("measured"), "measured layout without a published comparison")
-            records.append((f"[{row.cid} 第{row.repeat}遍]({row.link()})", "未发布，无对比布局可测", "—", "—", "—"))
-            continue
-        require(layout.get("measured"), f"{row.cid} 第{row.repeat}遍缺少已发布对比表的布局测量")
-        panel, tab = layout["panel"], layout["table"]
-        round_label = "、".join(map(str, compare_turns))
-        records.append((f"[{row.cid} 第{row.repeat}遍第{round_label}轮]({row.link('layout.json')})", layout["rendered_column_count"],
-                        f"{panel['boundingWidth']} px", f"{tab['scrollWidth']} / {tab['clientWidth']} px",
-                        "通过" if layout["pass"] and layout["zero_horizontal_scroll"] else "未通过"))
-    table(lines, ["本轮证据", "列数", "浮窗宽度", "表格内容／可视宽度", "零横向滚动"], records)
+def _issue_group(row, code):
+    issue = row.grade["issue"]
+    stage = len(row.turns)
+    if code is not None:
+        return ("外部模型接口", code, stage)
+    if row.grade["redlines"]:
+        return ("一票否决", tuple(row.grade["redlines"]), issue)
+    if row.verdict == "review":
+        return ("待复核", issue)
+    end = (row.turns[-1].get("trace") or {}) if row.turns else {}
+    if end.get("stop_reason") == "gate_exhausted":
+        if (not row.audit.get("fact_review")
+                and re.fullmatch(r"运行机制\s*[:：/]\s*发布检查", row.grade["cause"])):
+            # Same case, operation and gate failure. Its reviewed descriptions may be paraphrases.
+            violations = tuple(sorted({(v["stage"], v["code"]) for v in end.get("publish_gate_interceptions", [])}))
+            return ("发布检查", stage, violations)
+        return ("发布检查", issue)
+    return (row.grade["cause"] if row.grade["cause"] != "模型" else "回答内容", issue)
 
 
-def issues(lines, base, allruns, byid, previous_workbook):
-    lines.extend(["## 与历史用例判定的变化", ""])
-    changes = [(r.cid, LABEL[byid[r.cid].verdict], LABEL[r.verdict]) for r in base if r.verdict != byid[r.cid].verdict]
-    table(lines, ["上次 → 本次", "条数", "基础用例编号"],
-          [(f"{before} → {after}", len(group), "、".join(group))
-           for before, after in sorted({(b, a) for _, b, a in changes})
-           for group in [[cid for cid, b, a in changes if b == before and a == after]]]
-          or [("没有变化", "0", "—")])
-    workbook_changes = [r for r in base if any(DATASET[r.cid][k] != previous_workbook[r.cid][k]
-                        for k in ("expected", "review"))]
+def _user_impact(row, code):
+    issue = row.grade["issue"].strip()
+    if code is not None:
+        # A provider failure before setup also prevents all later workbook operations.
+        # Use the actual missed goal and actual faulting turn, not a hypothetical replay.
+        skipped = row.result["not_executed"]
+        if skipped and row.turns[-1].get("setup"):
+            next_step = DATASET[row.cid]["steps"][skipped[0]["index"] - 1]
+            start = f"第 {len(row.turns)} 轮中断，"
+            if all(step["action"] == "load_more" for step in skipped):
+                return start + f"后续 {len(skipped)} 次“查看更多”均未执行。"
+            if len(skipped) == 1 and next_step["action"] == "compare":
+                return start + f"勾选 {len(next_step['indices'])} 款进行对比的步骤未执行。"
+            if len(skipped) == 1 and next_step["action"] == "message" and len(next_step["text"]) <= 36:
+                return start + f"后续“{next_step['text']}”未执行。"
+        goal = re.search(r'未完成[“「]([^”」]+)[”」]', issue)
+        if goal:
+            return f"第 {len(row.turns)} 轮中断，未能{goal[1]}。"
+        missing = re.search(r'[,，](没有交付[^。，]+|未能交付[^。，]+|未交付[^。，]+)[。]?$', issue)
+        if missing:
+            return f"第 {len(row.turns)} 轮中断，{missing[1]}。"
+    # The review is authoritative. Keep separate findings and remove only a
+    # successful setup sentence when it precedes the actual problem.
+    issue = re.sub(r"^(?:首轮|第一轮)(?:已|成功)?生成了?[^。错未无]*推荐卡。", "", issue)
+    if row.grade["redlines"]:
+        issue = "、".join(row.grade["redlines"]) + "，" + issue
+    return issue.rstrip("。").replace("。", "，") + "。"
+
+
+def issues_section(lines, allruns, workbook_changes):
+    lines.extend(["## ③ 不合格与待复核清单", ""])
     if workbook_changes:
-        lines.extend(["### 验收口径变更", "",
-                      "以下用例的工作簿预期或审核要求已调整。表中保留原批正式判定，整案转为通过不能单独归功于产品修复。", ""])
-        table(lines, ["用例", "旧版工作簿预期", "本版工作簿预期", "历史 → 本轮首遍", "本轮实际回复摘录"],
-              [(f"[{r.cid}]({r.link()})", previous_workbook[r.cid]["expected"], DATASET[r.cid]["expected"],
-                f"{LABEL[byid[r.cid].verdict]} → {LABEL[r.verdict]}", quote(r)) for r in workbook_changes])
-    for title, selected in [
-        ("同一口径下本轮首遍已通过", [r for r in base if byid[r.cid].verdict != "pass"
-                                                          and r.verdict == "pass" and r not in workbook_changes]),
-        ("历史与本轮首遍均未通过或待复核", [r for r in base if byid[r.cid].verdict != "pass" and r.verdict != "pass"])
-    ]:
-        lines.extend([f"### {title}", ""])
-        table(lines, ["用例", "历史问题与记录", "本轮实际回复摘录", "本轮首次结论"],
-              [(f"[{r.cid}]({r.link()})",
-                f"{byid[r.cid].grade['issue']} [历史记录]({byid[r.cid].link()})", quote(r),
-                LABEL[r.verdict] if r.verdict == "pass" else r.grade["issue"]) for r in selected]
-              or [("—", "—", "没有符合此种变化的用例", "—")])
-    lines.extend(["## 未通过与待复核的真实回复", "",
-                  "每行保留当次问题、实际发布文字、初步归因及独立证据，按红线优先列示。", ""])
-    flagged = [r for r in allruns if r.verdict != "pass"]
-    flagged.sort(key=lambda r: (not bool(r.grade["redlines"]), r.cid, r.repeat))
-    table(lines, ["用例／遍次", "判定", "用户操作", "AI 实际回复摘录", "问题", "初步归因"],
-          [(f"[{r.cid} 第{r.repeat}遍]({r.link()})",
-            ("一票否决 " + "、".join(r.grade["redlines"])) if r.grade["redlines"] else LABEL[r.verdict],
-            reported_input(DATASET[r.cid]), quote(r), r.grade["issue"], r.grade["cause"]) for r in flagged]
-          or [("—", "—", "—", "—", "本批无未通过或待复核运行", "—")])
-    minors = [r for r in allruns if r.verdict == "pass" and r.audit.get("minor")]
-    if minors:
-        lines.extend(["### 已通过用例中的体验问题", "",
-                      "以下用例完成了验收目标，表内问题未计为失败。逐例事实复核备注也保存在 CSV 中。", ""])
-        table(lines, ["用例／遍次", "用户所见文字", "待改善之处"],
-              [(f"[{r.cid} 第{r.repeat}遍]({r.link()})", quote(r), review_note(r) or r.grade["issue"]) for r in minors])
+        lines.extend(["验收口径有调整的用例为 " + "、".join(sorted(workbook_changes)) + "。", ""])
+    by_case = defaultdict(list)
+    for row in allruns:
+        if row.verdict != "pass":
+            by_case[row.cid].append(row)
+    sections = {"产品问题与待复核": [], "外部接口故障": []}
+    for cid, runs in sorted(by_case.items()):
+        grouped = defaultdict(list)
+        for r in runs:
+            grouped[(r.verdict, _issue_group(r, external_status(r)))].append(r)
+        section = "外部接口故障" if all(external_status(r) is not None for r in runs) else "产品问题与待复核"
+        labels, decisions, impacts, causes, links = [], [], [], [], []
+        for (verdict, _), records in grouped.items():
+            r = records[0]
+            status = external_status(r)
+            repeats = "/".join(str(row.repeat) for row in records)
+            labels.append(f"{cid} 第 {repeats} 遍")
+            decisions.append("待复核" if verdict == "review" else "不合格")
+            impacts.append(min((_user_impact(row, status) for row in records), key=len))
+            if status is not None:
+                cause = "模型接口拒绝认证" if status == 401 else "模型接口故障"
+                causes.append(f"{cause}（HTTP {status}）")
+            else:
+                causes.append(r.grade["cause"].rstrip("。"))
+            links.append("、".join(f"[第{row.repeat}遍]({row.link()})" for row in records))
+        sections[section].append(tuple("<br>".join(column) for column in (labels, decisions, impacts, causes, links)))
+    for name, records in sections.items():
+        lines.extend([f"### {name}", ""])
+        if records:
+            table(lines, ["编号／遍次", "判定", "错在哪里", "归因", "对应记录"], records)
+        else:
+            lines.extend(["本轮无此类用例。", ""])
 
 
 def sample_turns(lines, row):
@@ -557,7 +669,7 @@ def sample_turns(lines, row):
 
 def samples(lines, allruns):
     latest = {r.cid: r for r in allruns}
-    lines.extend(["## 产品经理评审 · 四类真实页面", "",
+    lines.extend(["## ④ 产品经理 12 项人工文案评审区", "",
                   "以下 11 条均选本轮该用例最近一遍，逐轮保留完整页面文字。展开编号可核对界面上的条件、当前商品、说明与按钮。", ""])
     for name, cases in GROUPS:
         lines.extend([f"### {name}", ""])
