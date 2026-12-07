@@ -594,10 +594,16 @@ def _issue_group(row, code):
 
 def _user_impact(row, code):
     issue = row.grade["issue"].strip()
+    skipped = row.result["not_executed"]
+    if (not row.grade["redlines"] and skipped and row.turns
+            and (row.turns[-1].get("trace") or {}).get("stop_reason") == "gate_exhausted"):
+        next_step = DATASET[row.cid]["steps"][skipped[0]["index"] - 1]
+        if next_step["action"] == "message":
+            return (f"第 {len(row.turns)} 轮的回复反复被拦下，用户只看到报错。"
+                    f"原定的下一句“{next_step['text']}”没有发出。")
     if code is not None:
         # A provider failure before setup also prevents all later workbook operations.
         # Use the actual missed goal and actual faulting turn, not a hypothetical replay.
-        skipped = row.result["not_executed"]
         if skipped and row.turns[-1].get("setup"):
             next_step = DATASET[row.cid]["steps"][skipped[0]["index"] - 1]
             start = f"第 {len(row.turns)} 轮中断，"
@@ -622,40 +628,46 @@ def _user_impact(row, code):
 
 
 def issues_section(lines, allruns, workbook_changes):
-    lines.extend(["## ③ 不合格与待复核清单", ""])
+    lines.extend(["## ③ 出问题的用例清单", ""])
     if workbook_changes:
         lines.extend(["验收口径有调整的用例为 " + "、".join(sorted(workbook_changes)) + "。", ""])
     by_case = defaultdict(list)
     for row in allruns:
         if row.verdict != "pass":
             by_case[row.cid].append(row)
-    sections = {"产品问题与待复核": [], "外部接口故障": []}
+    headings = ["编号", "严重度", "用户问了什么", "AI 实际回复的关键内容", "错在哪里（大白话）", "初步归因"]
+    body = []
+    external_cases = 0
     for cid, runs in sorted(by_case.items()):
         grouped = defaultdict(list)
         for r in runs:
-            grouped[(r.verdict, _issue_group(r, external_status(r)))].append(r)
-        section = "外部接口故障" if all(external_status(r) is not None for r in runs) else "产品问题与待复核"
-        labels, decisions, impacts, causes, links = [], [], [], [], []
-        for (verdict, _), records in grouped.items():
+            # Use the same reader-facing severity labels as the previous eval100 report.
+            severity = ("一票否决" if r.grade["redlines"] else "待复核" if r.verdict == "review"
+                        else "体验问题" if r.audit.get("minor") else "影响达标")
+            steps = [DATASET[cid]["steps"][t["index"] - 1] for t in r.turns]
+            question = reported_input({"steps": steps})
+            grouped[severity, question, quote(r), _issue_group(r, external_status(r))].append(r)
+        external = all(external_status(r) is not None for r in runs)
+        external_cases += int(external)
+        entries = []
+        for (severity, question, excerpt, _), records in grouped.items():
             r = records[0]
             status = external_status(r)
-            repeats = "/".join(str(row.repeat) for row in records)
-            labels.append(f"{cid} 第 {repeats} 遍")
-            decisions.append("待复核" if verdict == "review" else "不合格")
-            impacts.append(min((_user_impact(row, status) for row in records), key=len))
+            links = "、".join(f"[第{row.repeat}遍]({row.link()})" for row in records)
+            impact = min((_user_impact(row, status) for row in records), key=len)
             if status is not None:
                 cause = "模型接口拒绝认证" if status == 401 else "模型接口故障"
-                causes.append(f"{cause}（HTTP {status}）")
+                cause += f"（HTTP {status}）"
             else:
-                causes.append(r.grade["cause"].rstrip("。"))
-            links.append("、".join(f"[第{row.repeat}遍]({row.link()})" for row in records))
-        sections[section].append(tuple("<br>".join(column) for column in (labels, decisions, impacts, causes, links)))
-    for name, records in sections.items():
-        lines.extend([f"### {name}", ""])
-        if records:
-            table(lines, ["编号／遍次", "判定", "错在哪里", "归因", "对应记录"], records)
-        else:
-            lines.extend(["本轮无此类用例。", ""])
+                cause = r.grade["cause"].rstrip("。")
+            entries.append((f"{cid}<br>{links}", severity, question, excerpt, impact, cause))
+        body.append((external, tuple("<br>".join(column) for column in zip(*entries))))
+    if body:
+        lines.extend([f"共 {len(body)} 条，其中产品问题或待复核 {len(body) - external_cases} 条，"
+                      f"外部接口故障 {external_cases} 条。点击编号下的遍次可查看当次记录。", ""])
+        table(lines, headings, [row for _, row in sorted(body, key=lambda item: item[0])])
+    else:
+        lines.extend(["本轮无不合格或待复核用例。", ""])
 
 
 def sample_turns(lines, row):
