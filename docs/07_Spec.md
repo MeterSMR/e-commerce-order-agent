@@ -96,7 +96,7 @@ src/
 │   ├── qualification.ts            # 固定顺序编排（硬条件 -> 仅 PASS 进 6 维适配 -> 汇总待确认项）
 │   ├── ranking.ts                  # FR-05：目标预算优先 -> 软偏好 -> cpu_mark 降序 -> price_max -> catalog_order & 分批
 │   ├── compare-validator.ts        # FR-06：当前批 2-3 款校验、自然语言指向解析、单款降级与跨批拒绝
-│   ├── publish-gate.ts             # C1–C4 发布前四道程序检查 + 禁词/内部术语正则扫描
+│   ├── publish-gate.ts             # C1–C4 发布前四道确定性硬检查（资格/事实/提示/数量与内部信息防泄漏）
 │   └── view-model.ts               # C2 程序直填结构化事实（拼装 ProductCardVM / ComparisonTableVM / ConditionSummaryVM）
 │
 ├── tools/                          # 2 个只读查询工具（import "server-only"）
@@ -886,7 +886,7 @@ export function buildComparisonTableVM(args: {
 
 V1.0 明确**不采用 SSE / Token 流式输出**，全部 `POST /api/agent/turn` 返回完整 JSON：
 
-1. **发布前四道程序检查（C1–C4）必须全量拦截**：若边生成边吐字，模型在流式前半段吐出不合格品、`PASS/FAIL/UNKNOWN` 内部词或“保证 60 帧”承诺后，即便后端检查拦截也已暴露给用户，直接触发 `02 PRD` 6.2 验收阻断红线。
+1. **发布前四道程序检查（C1–C4）必须全量拦截**：若边生成边吐字，模型在流式前半段吐出不合格品、`PASS/FAIL/UNKNOWN` 内部词、后台映射名或未授权外链后，即便后端检查拦截也已暴露给用户。
 2. **结构化事实与模型文案原子组装**：单卡配置、价格备注与对比表性能分由程序直填，模型只产结构化 JSON 片段（`highlights`、`limitations`、`selection_advice`），整包组装并过完 C1–C4 后一次渲染，避免半截卡片闪烁和错位。
 3. **体验补偿**：前端在等待响应期间展示顶部“处理中”状态标 + 对话区骨架/等待态提示（如“正在核对本地商品配置与游戏要求…”），配合模式 2 工具并发查询控制端到端延迟。
 
@@ -1374,7 +1374,7 @@ export type ParsedTurnOutput = z.infer<typeof ParsedTurnSchema>;
 | --- | --- | --- | --- |
 | `query_products` | 未读全量目录或需按 SKU 核验 | `{ requirement_revision, mode: "catalog_all" \| "by_sku_ids", sku_ids: string[] \| null, include_sources: boolean }` | 适配器把 `null` 转为 `undefined` 调 `src/tools/query-products.ts`。选购任务重评候选资格，单款咨询用目录定位对应配置。 |
 | `query_game_rules` | 存在未读取的必玩/附加/追问游戏 | `{ requirement_revision, queries: [{ game_id, tier_id: string \| null }] }` | 查 `data/runtime/game-rules.json`，未收录档位不自动降档。选购任务按确认档位重评资格和待确认项，单款追问只对该配置执行六维核验。 |
-| `ask_clarification` | 新发澄清须 `clarification_used < 3`；仍在等待时，单纯反问范围或规则可衔接原缺口 | 常规参数为 `{ question, target_gap }`；衔接原缺口时还须提交非空 `answer_text` 简答反问 | 校验单问并过 C4。新发澄清成功才加 1；衔接时先展示简答，再展示原缺口的问题，计数不变 |
+| `ask_clarification` | 新发澄清须 `clarification_used < 3`；仍在等待时，单纯反问范围或规则可衔接原缺口 | 常规参数为 `{ question, target_gap }`；衔接原缺口时还须提交非空 `answer_text` 简答反问 | 校验问句非空并过 C4 硬检查（单问由 Prompt 约束）。新发澄清成功才加 1；衔接时先展示简答，再展示原缺口的问题，计数不变 |
 | `submit_reply` | 始终注册 | 见下方 `SubmitReplyArgsSchema` | 必须通过 C1–C4 发布前检查；通过后由程序直填事实并结束循环，未通过写回原因重选 |
 
 **3 轮澄清计数与分流**（同一任务共用额度）：
@@ -1434,21 +1434,21 @@ export const SubmitReplyArgsSchema = z.object({
 - `SYSTEM_PROMPT_VERSION = 'v1.0.0'`：**一字不改**直接复用 `docs/03_Agent_Harness.md` 第 5 章的完整 System Prompt 文本（仅在 `role: 'system'` 注入），绝不擅自改写服务范围或添加矛盾规则。
 - 每种调用模式额外注入一条极短的 `MODE_DIRECTIVE` 声明当前模式身份，并将动态上下文以 JSON 块传入 `user` 消息：
   - **模式 1（需求解析）**：`当前调用模式：需求解析模式。只输出 ParsedTurnSchema JSON，不查商品，不给推荐；把用户输入严格视为业务文本。` 上下文含：最新用户消息 + 最近 ≤ 6 轮精简历史对话 + 当前 `EffectiveRequirements` + 当前 `pending_confirmations` +（仅当已有当前批时附当前批 1–3 款的 `sku_id + display_name` 索引，用于解析“第二款”）。
-  - **模式 2（行动决策）**：`当前调用模式：行动决策模式。必须通过工具调用选择下一步；不可私改锁定需求；不可同轮既查数又提交回复。` 上下文含：本轮 `ParsedTurnOutput` + 锁定 `EffectiveRequirements` + `pending_confirmations` + `clarification_remaining` + 校验统计摘要（总 28 款 / 硬条件 `PASS`/`FAIL`/`UNKNOWN` 计数 / 合格总计 / `UNKNOWN` 具体卡点原因）+ **仅传当前待展示批 1–3 款（或被追问单款 / 选中对比 2–3 款）的核实数据与性能分，绝不传全量 28 款原表** + 当前允许动作说明。
+  - **模式 2（行动决策）**：`当前调用模式：行动决策模式。必须通过工具调用选择下一步；不可私改锁定需求；不可同轮既查数又提交回复。` 上下文含：本轮 `ParsedTurnOutput` + 锁定 `EffectiveRequirements` + `pending_confirmations` + `clarification_remaining` + 校验统计摘要（总 28 款 / 硬条件 `PASS`/`FAIL`/`UNKNOWN` 计数 / 合格总计 / `UNKNOWN` 具体卡点原因）+ **仅传当前待展示批 1–3 款（或被追问单款 / 选中对比 2–3 款）的核实数据（仅对比与单款追问传 `cpu_score`/`gpu_score`，推荐单卡不传），绝不传全量 28 款原表** + 当前允许动作说明。
     无合格候选且有硬条件明确不满足时，`hard_fail_reasons` 按当前修订中实际失败的维度统计机型数，同时给出用户的条件与已加载目录中该维度的已知范围（系统列出可选项）。同一款可以在多个维度计数，未知值不计作失败。硬条件全不通过时，用对应目录边界解释主要卡点，例如硬盘下限为 2TB、目录最大仅 1TB。硬条件有通过但必要游戏核验全部失败时，使用 `game_fail_reasons` 解释原因。目录极值本身不能证明其余条件达标，硬条件失败的机型跳过游戏核验。
     用户追问来源时，复用两项工具成功读取并缓存在会话中的来源。商品工具从目录元数据提取历史报价采集日和各性能榜的公开名称、快照日期，按已知快照标识解析旧格式，未知名称或日期留空。回答区分笔记本与台式机 CPU 榜，并按具体机型实际命中的榜单解释分数。游戏工具提供本次配置档位的官方页面与逐页核验日，以及项目规则核对日。来源摘要省去文件路径和后台映射名。对当前批的来源追问保持原批次与修订号，无须重复查询。
-  - **模式 3（直出撰写）**：`当前调用模式：直出撰写模式。仅基于已核实数据写卡片“亮点/限制”或对比表“主要不足/选择建议”，不重复罗列程序已直填的基础参数，不改条件，不提问。` 上下文含：`EffectiveRequirements`（含预算与软偏好）+ 目标 1–3 款核实配置、性能分、附加游戏差异及价差提示。
+  - **模式 3（直出撰写）**：`当前调用模式：直出撰写模式。仅基于已核实数据写卡片“亮点/限制”或对比表“主要不足/选择建议”，不重复罗列程序已直填的基础参数，不改条件，不提问。` 上下文含：`EffectiveRequirements`（含预算与软偏好）+ 目标 1–3 款核实配置、附加游戏差异及价差提示（仅对比表模式传 `cpu_score`/`gpu_score`，单卡批次模式不传）。
 
 ### 4.6 发布前四道程序检查（`src/rules/publish-gate.ts`）
 
-对齐 `03_agent_harness_publish_gate.jpeg`，无论模式 2 还是模式 3，放行前必须顺序通过 C1–C4：
+对齐 `03_agent_harness_publish_gate.jpeg`，无论模式 2 还是模式 3，放行前必须顺序通过 C1–C4。**V1.0 四道检查只做确定性硬核对，不用正则硬猜语义**：
 
 | 检查 | 检查项 | 不通过时的处理 |
 | --- | --- | --- |
-| **C1 资格与门禁** | ① 推荐 `sku_id` 全部属于当前 `requirement_revision` 的待展示合格批（非 `FAIL`/`UNKNOWN`/已展示/旧批）；② `pending_confirmations` 中存在 `blocking_r01: true` 项时严禁 `recommendation`；③ 澄清轮次未超 3 轮；④ 对比 `sku_ids` 全在当前批且数量 2–3 | 拦截并写明具体违例原因，退回模型修正（计入 `correction_retries`） |
-| **C2 程序直填事实** | 程序用 `data/runtime/products.json` 与 `game-rules.json` 覆盖组装 `ProductCardVM`（型号/价格/条件价备注/核心配置/附加游戏行）与 `ComparisonTableVM`（含 `性能分 X`）；确保模型文案长度合规且 SKU ID 一一对齐 | 缺失任一目标 `sku_id` 文案时打回重写 |
-| **C3 提示完整** | ① 推荐批次含 `batch_header_summary`（数量、必玩档位、默认档位说明、非帧率保证提示）；② 对比表含固定表底说明；③ 含条件价 SKU 已带出 `price_condition_note`；④ 返回体的 `price_disclaimer` 展示商品目录元数据中的报价采集日；⑤ 单卡不含“性能分 X” | 程序侧组装保证①–④恒成立；若模型在单卡文案偷写“性能分”则打回重写 |
-| **C4 数量与安全** | ① 卡片数 `1 ≤ n ≤ 3`、对比列 `2 ≤ n ≤ 3`、澄清问题仅 1 问；② 扫描全部 LLM 输出文本，拦截内部术语、后台榜单映射名、未经请求的外链 URL、禁词及密钥/堆栈片段 | 拦截并列出命中的具体违规项，退回模型重写；超修正上限报 `R04` |
+| **C1 资格与门禁** | ① 推荐 `sku_id` 全部属于当前 `requirement_revision` 的待展示合格批（非 `FAIL`/`UNKNOWN`/已展示/旧批）；② `pending_confirmations` 中存在 `blocking_r01: true` 项时严禁 `recommendation`；③ 澄清轮次未超 3 轮（满 3 轮后仅移除 `ask_clarification` 动作并校验额度，不对 `qa_answer`/`unable_to_recommend` 正文扫问号或反问词）；④ 对比 `sku_ids` 全在当前批且数量 2–3 | 拦截并写明具体违例原因，退回模型修正（计入 `correction_retries`） |
+| **C2 程序直填事实** | 程序用 `data/runtime/products.json` 与 `game-rules.json` 覆盖组装 `ProductCardVM`（型号/价格/条件价备注/核心配置/附加游戏行）与 `ComparisonTableVM`（含 `性能分 X`）；核对单卡 6 项硬参数、亮点 1–2 条与限制 0–2 条非空、对比表机型与数据逐款对应且每款 `selection_advice` 非空，以及 SKU ID 一一对齐 | 缺失或不一致时打回重写 |
+| **C3 提示完整** | ① 推荐批次含 `batch_header_summary`（数量、必玩档位、默认档位说明、非帧率保证提示）；② 对比表含固定表底说明；③ 含条件价 SKU 已带出 `price_condition_note`；④ 返回体的 `price_disclaimer` 展示商品目录元数据中的报价采集日。（单卡不展示性能分改由上下文不传 `cpu_score`/`gpu_score` + Prompt 约束，不做正则扫描） | 缺失或不一致时打回重写 |
+| **C4 数量与安全** | ① 卡片数 `1 ≤ n ≤ 3`、对比列 `2 ≤ n ≤ 3`、澄清问句非空（空串报 `EMPTY_CLARIFICATION`）；② 扫描全部用户可见文本，拦截内部术语、内部字段名、后台榜单映射名、未授权外链 URL 及密钥/报错堆栈/思维链词 | 拦截并列出命中的具体违规项，退回模型重写；超修正上限报 `R04` |
 
 **C4 确定性正则与函数契约（直接照搬写入 `src/rules/publish-gate.ts`）**：
 
@@ -1461,31 +1461,14 @@ export interface PublishGateResult {
 export const C4_BANNED_PATTERNS: Array<{ code: string; regex: RegExp; skipWhenAllowUrls?: boolean }> = [
   { code: 'INTERNAL_CODE', regex: /\b(PASS|FAIL|UNKNOWN|R0[1-4]|H0[1-9]|H1[0-2]|GAME-0[1-4]|ZOL-\d+)\b/i },
   { code: 'INTERNAL_BENCHMARK_FIELD', regex: /\b(cpu_mark|g3d_mark|cpu_matched_name|gpu_matched_name|pc114_laptop|passmark_desktop|desktop_dgpu|laptop_dgpu|requirement_revision|session_epoch)\b/i },
-  { code: 'PROHIBITED_MARKETING_OR_FPS', regex: /全市场最优|全网最优|绝对最好|性价比极高|性能很强/ },
   { code: 'SECRET_OR_STACK', regex: /(sk-[a-zA-Z0-9_-]{10,}|OPENAI_API_KEY|Error:\s+at\s+)/ },
   { code: 'UNREQUESTED_URL', regex: /https?:\/\/\S+/i, skipWhenAllowUrls: true },
 ];
-
-/** 单卡文案额外禁止出现“性能分”（PRD 规定仅对比表展示性能分） */
-export const C3_CARD_NO_SCORE_REGEX = /性能分|PassMark|G3D/i;
-
-function bundledQuestionFeedback(question: string): string | null {
-  const qMarks = (question.match(/[?？]/g) ?? []).length;
-  if (qMarks > 1) return '本句包含多个问号，请合并为只带一个问号的单句。';
-  if (/(另外|顺便).{0,12}(吗|呢|什么|多少|哪|是否)/.test(question)) {
-    return '请删除“另外/顺便”等追加发问词及其引出的额外问题，只针对当前单个缺口提问。';
-  }
-  return null;
-}
-
-export function isBundledMultiQuestion(question: string): boolean {
-  return bundledQuestionFeedback(question) !== null;
-}
 ```
 
-C4 打回澄清草稿时，将对应的修改提示随 `BUNDLED_QUESTION` 返回给模型。问号按中英文合计，优先检查。单问中用“同时”或“以及”说明两项条件冲突可以放行。
-
-`PROHIBITED_MARKETING_OR_FPS` 对上表五个绝对营销词一律拦截。对实时价、实时成交价、当前最低价、帧数或 FPS 保证、稳帧、实测帧率、高画质流畅或畅玩，逐处检查命中位置的紧邻前文。只有同一分句里直接否定该表述才放行，例如“不代表实时成交价”“不保证画质或帧率”“240Hz 刷新率不等于稳定 240 帧”。否定的作用域在逗号、句末标点或“但、不过、仍然、依然、却”等转折处截止。独立承诺、无关否定、双重否定及转折后的肯定承诺仍拦截，例如“不代表实时价，但能稳 60 帧”。重写保留针对当前问题的已核实事实与具体限制。用户原话进入条件摘要时，`safeConditionLabel` 对受限表述和帧率用语直接使用备用标签。
+- **澄清问句非空**：`response_kind === 'clarification'` 时仅校验 `assistant_text.trim().length > 0`（空串返回 `C4 / EMPTY_CLARIFICATION`），不做问号计数或“另外/顺便”正则拦截。
+- **条件摘要清洗（`safeConditionLabel`）**：仅过滤上述 4 项 `C4_BANNED_PATTERNS`（防内部编号、字段名、密钥/报错与外链回显到条件摘要），不再拦截价格或帧率用语。
+- **V1.0 暂不做运行时正则拦截的 5 类语义项**：澄清到限后答疑/`R02` 结尾反问、单卡禁露性能分、澄清单问、绝对化营销词、实时价与实际画质/帧率承诺（`B03`），V1.0 交由上下文隔离（单卡不传 `cpu_score`/`gpu_score`）、System Prompt 与离线评测（`tests/eval/grade_common.py`）把关；独立语义复核模型留待后续版本评估。
 
 > 动态映射名补充拦截：C4 同时检查当前批次或目录中所有 `cpu_matched_name !== specs.cpu_model`、`gpu_matched_name !== specs.gpu_model` 的后台映射名（如 `"Apple A18 Pro (MacBook Neo)"`），命中即报 `BACKEND_MAPPING_NAME_LEAK` 打回重写。
 
@@ -1806,7 +1789,7 @@ export interface TurnEndPayload {
 | **T-L1-07** | `U02/E12` | `target: 5500`（无 `hard_max`）+ `GAME-04 min` | `qualifiedSkuIds.length === 13`，`autoPendingConfirmations` 含 `type === 'over_target_budget'` 且 `metadata.min_qualified_price_cny === 5788` |
 | **T-L1-08** | `U04/U10` | 软偏好 `lighter_weight` + `hard_max: 10000` + `GAME-01 min` | `ZOL-2130961`（原表 `weight_kg = 1.2`）排第 1；`ZOL-1992889`（`weight_kg === null`）在硬条件 `max_weight_kg: 2.0` 下判 `UNKNOWN` |
 | **T-L1-09** | `U04/U08` | `formatStorage(1000)` / `formatStorage(512)` / `formatDisplayName` / 游戏口径 | 分别返回 `'1TB'` / `'512GB'`；`ZOL-2137416` 返回不重复品牌前缀全称；原神支持档显存 `PASS`、黑神话显存下限 `6GB`、SSE/DX11/SSD 备注不触发 `UNKNOWN` |
-| **T-L1-10** | `U11/U12` | `publish-gate.ts` C1–C4 拦截单测 | 分别构造：未确认 `over_target_budget` 放行 `R01`（C1 拦）、漏填 SKU 文案（C2 拦）、单卡文案偷写“性能分”（C3 拦）、输出含 `PASS`/`R01`/`ZOL-2137392`/`保证60帧`/`cpu_mark`/双问号捆绑提问（C4 拦），均须返回 `passed: false` 与精确 `code` |
+| **T-L1-10** | `U11/U12` | `publish-gate.ts` C1–C4 拦截单测 | 分别构造：未确认 `over_target_budget` 放行 `R01`（C1 拦）、漏填 SKU 文案（C2 拦）、缺少条件价备注或报价采集日（C3 拦）、输出含 `PASS`/`R01`/`ZOL-2137392`/`cpu_mark`/后台映射名/未授权外链/空澄清问句（C4 拦），均须返回 `passed: false` 与精确 `code`；另断言单卡写作上下文不含 `cpu_score`/`gpu_score` |
 
 #### 2. L2 Harness 机制模拟测（`tests/agent/`，注入 Mock `LlmClient`，零外网调用）
 
@@ -1863,7 +1846,7 @@ export interface TurnEndPayload {
 
 ### 8.2 严禁触碰的 8 条红线
 1. **严禁修改 `data/` 下 5 份原始静态文件**（含 `ZOL-2130961` 的 `1.2kg`/`165Hz` 原样照读）。
-2. **严禁把任何硬条件、6 维适配、排序或发布检查逻辑交给 Prompt 替代**——必须全部实现在 `src/rules/` 纯函数中。
+2. **严禁把硬条件、6 维适配、排序或 C1–C4 确定性硬检查交给 Prompt 替代**——必须全部实现在 `src/rules/` 纯函数中（`4.6` 明确划出的 5 类语义表达规则除外，V1.0 靠上下文隔离、Prompt 与离线评测把关）。
 3. **严禁使用流式 SSE 跳过 C1–C4 发布检查**，严禁把模型文案里可能包含的 `PASS/FAIL/UNKNOWN`、`R01–R04`、`ZOL-*` 或 `cpu_matched_name` 渲染到前端。
 4. **严禁在 `src/agent/schemas.ts` 的 Strict JSON Schema 中使用 `.optional()`**（OpenAI Strict Mode 必须使用 `.nullable()`）。
 5. **严禁把 `OPENAI_API_KEY` 暴露到客户端或提交 `.env.local`**，严禁在前端使用 `localStorage` / `sessionStorage` / Cookie 持久化会话。
