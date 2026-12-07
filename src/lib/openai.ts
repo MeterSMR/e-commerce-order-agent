@@ -136,7 +136,8 @@ async function requestModel(request: LlmRequest, signal: AbortSignal): Promise<L
   }
   if (config.protocol === 'responses' || officialSolTools) {
     const result = await sdk.responses.create({
-      ...common, input: messages, ...(isSol ? {reasoning: {effort: 'low' as const}} : {}),
+      ...common, input: messages,
+      ...(config.provider === 'ark' || isSol ? {reasoning: {effort: 'low' as const}} : {}),
       ...(mode === 'decide' ? {
         tools: tools.map(({function: fn}) => ({
           type: 'function' as const, name: fn.name, parameters: fn.parameters!,

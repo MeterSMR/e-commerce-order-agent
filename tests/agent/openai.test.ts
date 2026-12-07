@@ -239,7 +239,7 @@ describe('Ark and OpenAI profile isolation', () => {
     for (const name of ['openai-organization', 'openai-project', 'x-other-key']) expect(headers.has(name)).toBe(false);
     const body = JSON.parse(String(init?.body));
     expect(body).toMatchObject({model:arkModel, store:false, temperature:mode === 'parse' ? 0 : 0.2});
-    expect(body).not.toHaveProperty('reasoning');
+    expect(body.reasoning).toEqual({effort:'low'});
     if (mode === 'decide') {
       expect(body).toMatchObject({tools:[{name:'submit_reply', strict:true}], tool_choice:'required', parallel_tool_calls:true});
       assertStrict(body.tools[0].parameters);
