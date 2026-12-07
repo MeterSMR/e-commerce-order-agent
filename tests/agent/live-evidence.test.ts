@@ -2,7 +2,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { getConfig } from '@/agent/config';
 import { SessionStore } from '@/agent/session-store';
 import { handleAgentReset } from '@/agent/harness';
@@ -11,6 +11,7 @@ import { archiveLiveTurn } from '../e2e/live-evidence';
 
 const temporaryDirs: string[] = [];
 afterEach(async () => {
+  vi.unstubAllEnvs();
   for (const dir of temporaryDirs.splice(0)) await rm(dir, {recursive: true, force: true});
 });
 
@@ -50,10 +51,22 @@ it('按新 epoch 归档显式重开，与原 Trace 逐事件关联并保留零�
 it.each([
   ['模拟轨迹', {mock_llm:true}], ['原始输入', {user_input_meta:{raw_text_for_eval:'synthetic'}}],
   ['隐藏推理字段', {reasoning_content:'synthetic'}],
+  ['服务商凭据字段', {ARK_API_KEY:'已遮盖'}],
+  ['错误服务商', {model_provider:'unselected'}], ['错误模型', {model_name:'unselected'}],
 ])('拦下%s并保持归档目录干净', async (_label, patch) => {
   const f = await resetFixture();
   Object.assign(f.events[0]!, patch);
   await f.save();
   await expect(f.archive()).rejects.toThrow();
   expect((await readdir(f.dir)).filter(file=>file.startsWith('eval-'))).toEqual([]);
+});
+
+it.each(['ARK_API_KEY','OPENAI_API_KEY'] as const)('阻止归档包含 %s 值的记录', async keyName => {
+  const value = 'synthetic-provider-secret-for-trace-test';
+  vi.stubEnv(keyName, value);
+  const f = await resetFixture();
+  f.events[0]!.detail = value;
+  await f.save();
+  await expect(f.archive()).rejects.toThrow('Trace 包含服务端凭据');
+  expect((await readdir(f.dir)).filter(file => file.startsWith('eval-'))).toEqual([]);
 });

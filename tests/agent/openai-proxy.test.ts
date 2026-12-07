@@ -32,6 +32,7 @@ it.each([
   for (const key of ['http_proxy','https_proxy','all_proxy','HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','no_proxy','NO_PROXY']) {
     vi.stubEnv(key, undefined);
   }
+  vi.stubEnv('MODEL_PROVIDER', 'openai');
   vi.stubEnv('OPENAI_API_KEY', 'test-credential');
   const paths: string[] = [];
   const origin = createServer((request, response) => {

@@ -92,6 +92,7 @@ it.each([
   ['稳 60 帧', 'PROHIBITED_MARKETING_OR_FPS'], ['保证60帧', 'PROHIBITED_MARKETING_OR_FPS'],
   ['全市场最优', 'PROHIBITED_MARKETING_OR_FPS'], ['Apple A18 Pro (MacBook Neo)', 'BACKEND_MAPPING_NAME_LEAK'],
   ['OPENAI_API_KEY', 'SECRET_OR_STACK'],
+  ['ARK_API_KEY', 'SECRET_OR_STACK'],
 ])('T-L1-10 U12 C4 rejects %s', (text, code) => {
   const input = proposal();
   input.response.recommendation_batch!.cards[0]!.highlights = [text];

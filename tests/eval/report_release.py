@@ -16,8 +16,9 @@ from math import ceil
 from pathlib import Path
 from statistics import mean, median
 
+from check_evidence import HISTORICAL_MODEL, matches_batch_model, read_model_manifest
 from grade_common import DATASET, ROOT
-from report_eval100 import GROUPS, FX, cards, reported_input, result_label
+from report_eval100 import GROUPS, FX, cards, model_label, reported_input, reported_usage, result_label
 
 TRACE_DIR = ROOT / "evidence/traces"
 OUTPUT_DIR = ROOT / "evidence/evaluations"
@@ -69,6 +70,7 @@ class Run:
 def read_batch(date, repeat, applicability=None):
     name = "eval-100-" + date.replace("-", "") + (f"-core{repeat}" if repeat > 1 else "")
     base = TRACE_DIR / name
+    manifest = read_model_manifest(base)
     expected = set(DATASET) if repeat == 1 else CORE
     reviews = read(base / "reviews.json")
     require(set(reviews) == expected, f"{name}: review inventory differs from workbook")
@@ -81,7 +83,7 @@ def read_batch(date, repeat, applicability=None):
         rid = [t["trace"]["request_id"] if t.get("trace") else None for t in result["turns"]]
         require(audit["result_sha256"] == sha256(file.read_bytes()).hexdigest()
                 and audit["request_ids"] == rid, f"{name}/{cid}: review association")
-        require(result["id"] == cid and result["completed"] and result["model_source"] == "live_openai",
+        require(result["id"] == cid and result["completed"] and matches_batch_model(result, manifest),
                 f"{name}/{cid}: incomplete or non-live record")
         grade = audit["adjudication"]
         require(grade["verdict"] in LABEL and set(grade["redlines"]) <= REDLINES.keys()
@@ -129,11 +131,13 @@ def usage(rows):
                 ordinary += inp - cache
         if out is not None:
             output += out
-    usd = (ordinary * 2 + cached * Decimal(".10") + output * 10) / 1_000_000
-    low = usd + unsplit * Decimal(".10") / 1_000_000
-    high = usd + unsplit * Decimal(2) / 1_000_000
+    low = high = None
+    if all((row.result.get("provider", "openai"), row.result["model"]) == HISTORICAL_MODEL for row in rows):
+        usd = (ordinary * 2 + cached * Decimal(".10") + output * 10) / 1_000_000
+        low = usd + unsplit * Decimal(".10") / 1_000_000
+        high = usd + unsplit * Decimal(2) / 1_000_000
     return dict(calls=len(calls), ordinary=ordinary, cached=cached, out=output, unsplit=unsplit,
-                unknown=no_cache, incomplete=incomplete, low=low, high=high,
+                unknown=no_cache, incomplete=incomplete, low=low, high=high, token_note=reported_usage(calls),
                 missing=sum(any(c[k] is None for k in ("prompt_tokens", "cached_input_tokens", "completion_tokens"))
                             for c in calls), rate_limited=sum(c["status"] == 429 for c in calls))
 
@@ -353,15 +357,19 @@ def dashboard(lines, old_stats, base_stats, core_avg, base, core, allruns):
         if titles:
             failed_groups.append(label + "、".join(titles))
     red = sum(bool(r.grade["redlines"]) for r in allruns)
+    amount = usage(allruns)
     readiness = "暂缓上线" if failed_groups or red else "自动门槛通过，待文案评审后决定上线"
+    if not failed_groups and not red and amount["low"] is None:
+        readiness = "已核验指标达标，费用待账单确认，文案待评审"
     red_text = f"{red} 次运行触及红线" if red else "五条红线均为 0"
     lines.append("，".join([f"**{readiness}**", *failed_groups, red_text]) + "。")
-    amount = usage(allruns)
     missing = f"，另有 {amount['missing']} 次调用用量不全" if amount["missing"] else ""
+    cost = ("费用**待账单确认**" if amount["low"] is None else
+            f"已知费用估算 **{fmt_range(amount['low'], amount['high'], 4)} 美元"
+            f"（约 {fmt_range(amount['low']*FX, amount['high']*FX, 2)} 元）**")
     lines.extend([f"基础通过率 **{old_stats['overall'].value:g}% → {base_stats['overall'].value:g}%**，"
                   f"P50 **{old_stats['p50'].value:.2f} → {base_stats['p50'].value:.2f} 秒**，"
-                  f"{collection_duration(allruns)}，已知费用估算 **{fmt_range(amount['low'], amount['high'], 4)} 美元"
-                  f"（约 {fmt_range(amount['low']*FX, amount['high']*FX, 2)} 元）**{missing}。", "",
+                  f"{collection_duration(allruns)}，{cost}{missing}。", "",
                   "**基础 100 条 · 每条首遍结果**", ""])
     rows = []
     for verdict, name in [("pass", "合格"), ("fail", "不合格（需处理）"), ("review", "待复核")]:
@@ -429,6 +437,8 @@ def metrics_section(lines, baseline, old, historical, first, averages, allruns):
     def task_cost(group):
         u = usage(group)
         n = len(group)
+        if u["low"] is None:
+            return f"{u['calls']/n:.2f} 次，费用待账单确认", "待账单确认"
         low, high = u["low"] / n, u["high"] / n
         partial = "已知 " if u["incomplete"] else ""
         text = f"{u['calls']/n:.2f} 次，{partial}${fmt_range(low, high, 4)}"
@@ -443,7 +453,9 @@ def metrics_section(lines, baseline, old, historical, first, averages, allruns):
     old_cost, _ = task_cost(old)
     base_cost, base_decision = task_cost(base)
     core_cost, core_decision = task_cost(core)
-    rows.append(("每任务平均模型调用与费用", "费用参考 ≤ $0.15", old_cost, base_cost, core_cost,
+    u = usage(allruns)
+    reference = "费用参考 ≤ $0.15" if u["low"] is not None else "费用达标情况待账单确认"
+    rows.append(("每任务平均模型调用与费用", reference, old_cost, base_cost, core_cost,
                  f"基础{base_decision}，核心{core_decision}"))
     rows.append(("文案人工评审", "≥ 10/12 项", "待评", "待评", "待评", "待产品经理评分"))
 
@@ -464,10 +476,12 @@ def metrics_section(lines, baseline, old, historical, first, averages, allruns):
     lines.append(f"- **处理耗时**　全 {len(allruns)} 次运行共 {len(elapsed)} 次页面操作，P50 / P95 / 最慢为 "
                  f"{median(elapsed):.2f} / {elapsed[ceil(.95*len(elapsed))-1]:.2f} / {elapsed[-1]:.2f} 秒，"
                  f"各操作累计处理 {sum(elapsed):,.2f} 秒，并发处理时段有重叠。含失败响应和重试，不含等待用户。核心列为三遍等权平均。")
-    u = usage(allruns)
     missing = (f"另有 {u['missing']} 次用量不全，最终费用待账单确认。" if u["missing"] else "用量已全部回传。")
-    lines.append(f"- **费用**　调用 {u['calls']} 次，按已知用量估算 {fmt_range(u['low'], u['high'], 4)} 美元"
-                 f"（约 {fmt_range(u['low']*FX, u['high']*FX, 2)} 元）。{missing}")
+    if u["low"] is None:
+        lines.append(f"- **费用**　调用 {u['calls']} 次，{u['token_note']}。本批含项目未配置单价的模型，费用待账单确认。")
+    else:
+        lines.append(f"- **费用**　调用 {u['calls']} 次，按已知用量估算 {fmt_range(u['low'], u['high'], 4)} 美元"
+                     f"（约 {fmt_range(u['low']*FX, u['high']*FX, 2)} 元）。{missing}")
 
     measured, unpublished = [], []
     for run in allruns:
@@ -520,7 +534,7 @@ def generate(date, baseline, commit, outdir):
     changes = [c["id"] for c in captured if any(c[key] != DATASET[c["id"]][key] for key in ("expected", "review"))]
     lines = [f"# 笔记本 AI 导购发版验收 · {date}", ""]
     dashboard(lines, historical, first, averages, base, core, allruns)
-    model = "、".join(sorted({r.result["model"] for r in allruns}))
+    model = "、".join(sorted({model_label(r.result.get("provider", "openai"), r.result["model"]) for r in allruns}))
     lines.extend([f"测试版本 `{commit}` · 模型 `{model}` · [全部 {len(allruns)} 次运行明细]({date}_eval100_all.csv)", ""])
     metrics_section(lines, baseline, old, historical, first, averages, allruns)
     issues_section(lines, allruns, changes)

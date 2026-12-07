@@ -7,7 +7,7 @@ import {
   ActionSchemas, BatchCopySchema, CapabilityClarificationArgsSchema, ComparisonCopySchema, ParsedTurnSchema, type ActionName,
 } from '@/agent/schemas';
 import { MODE_DIRECTIVE, SYSTEM_PROMPT } from '@/agent/prompts';
-import { getEnv } from './env';
+import { getModelConfig, type ModelConfig } from './model-config';
 
 export interface LlmRequest {
   mode: 'parse' | 'decide' | 'batch' | 'compare';
@@ -73,13 +73,13 @@ function readJson(content: string | null): unknown {
   try { return JSON.parse(content) as unknown; } catch { return null; }
 }
 
-function proxyOptions(baseURL: string | undefined) {
+function proxyOptions(baseURL: string) {
   const all = process.env.all_proxy ?? process.env.ALL_PROXY;
   const http = process.env.http_proxy ?? process.env.HTTP_PROXY ?? all;
   const https = process.env.https_proxy ?? process.env.HTTPS_PROXY ?? all ?? http;
   if (!http && !https) return undefined;
 
-  const host = new URL(baseURL ?? 'https://api.openai.com').hostname.replace(/\.$/, '');
+  const host = new URL(baseURL).hostname.replace(/\.$/, '');
   // A local compatible endpoint stays on this machine, including installations
   // that set HTTP_PROXY globally without supplying a NO_PROXY list.
   if (host === 'localhost' || host.endsWith('.localhost') || host === '[::1]' || (isIP(host) === 4 && host.startsWith('127.'))) {
@@ -88,18 +88,29 @@ function proxyOptions(baseURL: string | undefined) {
   return {dispatcher: new EnvHttpProxyAgent({httpProxy: http, httpsProxy: https})};
 }
 
-let client: OpenAI | undefined;
-export function getOpenAIClient(env = getEnv()) {
-  if (!env.OPENAI_API_KEY) throw new Error('Model credentials unavailable');
-  return client ??= new OpenAI({
-    apiKey: env.OPENAI_API_KEY, baseURL: env.OPENAI_BASE_URL,
-    maxRetries: 0, logLevel: 'off', fetchOptions: proxyOptions(env.OPENAI_BASE_URL),
+let cached: { provider: ModelConfig['provider']; sdk: OpenAI } | undefined;
+export function getOpenAIClient(config = getModelConfig()) {
+  const {apiKey, baseURL, provider} = config;
+  if (!apiKey) throw new Error('Model credentials unavailable');
+  if (cached?.provider === provider && cached.sdk.apiKey === apiKey && cached.sdk.baseURL === baseURL) return cached.sdk;
+  const sdk = new OpenAI({
+    apiKey, baseURL, maxRetries: 0, logLevel: 'off', fetchOptions: proxyOptions(baseURL),
+    ...(provider === 'ark' ? {
+      organization: null, project: null, adminAPIKey: null, webhookSecret: null,
+      // The SDK also reads arbitrary OPENAI_CUSTOM_HEADERS. Only the JSON
+      // transport headers and the selected Ark credential belong on this endpoint.
+      fetch: (url, init) => fetch(url, {...init, headers: {
+        accept: 'application/json', 'content-type': 'application/json', authorization: 'Bearer ' + apiKey,
+      }}),
+    } : {}),
   });
+  cached = {provider, sdk};
+  return sdk;
 }
 
 async function requestModel(request: LlmRequest, signal: AbortSignal): Promise<LlmResult> {
-  const env = getEnv();
-  const sdk = getOpenAIClient(env);
+  const config = getModelConfig();
+  const sdk = getOpenAIClient(config);
   const {mode, context} = request;
   const directive = mode === 'parse' || mode === 'decide' ? MODE_DIRECTIVE[mode] : MODE_DIRECTIVE.write;
   const messages = [
@@ -110,10 +121,10 @@ async function requestModel(request: LlmRequest, signal: AbortSignal): Promise<L
   // SOL fixes temperature at its default. The official Chat endpoint rejects
   // function tools at every supported SOL effort, so send just that mode to
   // Responses directly. Compatible gateways keep the protocol they requested.
-  const isSol = env.OPENAI_MODEL === 'gpt-6.2-sol';
+  const isSol = config.provider === 'openai' && config.model === 'gpt-6.2-sol';
   const officialSolTools = isSol && mode === 'decide' && new URL(sdk.baseURL).origin === 'https://api.openai.com';
   const common = {
-    model: env.OPENAI_MODEL, store: false,
+    model: config.model, store: false,
     ...(isSol ? {} : {temperature: mode === 'parse' ? 0 : 0.2}),
   };
   const tools = (request.tools ?? []).map(name => actionTool(name, request.answerCapabilities === true));
@@ -123,7 +134,7 @@ async function requestModel(request: LlmRequest, signal: AbortSignal): Promise<L
     const generated = zodResponseFormat(schema, name).json_schema;
     format = {...generated, schema: strictWireSchema(generated.schema!)};
   }
-  if (env.OPENAI_API_PROTOCOL === 'responses' || officialSolTools) {
+  if (config.protocol === 'responses' || officialSolTools) {
     const result = await sdk.responses.create({
       ...common, input: messages, ...(isSol ? {reasoning: {effort: 'low' as const}} : {}),
       ...(mode === 'decide' ? {

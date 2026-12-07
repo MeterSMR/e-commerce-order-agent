@@ -13,7 +13,7 @@ export const C4_BANNED_PATTERNS: Array<{ code: string; regex: RegExp; skipWhenAl
   { code: 'INTERNAL_CODE', regex: /\b(PASS|FAIL|UNKNOWN|R0[1-4]|H0[1-9]|H1[0-2]|GAME-0[1-4]|ZOL-\d+)\b/i },
   { code: 'INTERNAL_BENCHMARK_FIELD', regex: /\b(cpu_mark|g3d_mark|cpu_matched_name|gpu_matched_name|pc114_laptop|passmark_desktop|desktop_dgpu|laptop_dgpu|requirement_revision|session_epoch)\b/i },
   { code: 'PROHIBITED_MARKETING_OR_FPS', regex: /全市场最优|全网最优|绝对最好|性价比极高|性能很强/ },
-  { code: 'SECRET_OR_STACK', regex: /(sk-[a-zA-Z0-9_-]{10,}|OPENAI_API_KEY|Error:\s+at\s+)/ },
+  { code: 'SECRET_OR_STACK', regex: /(sk-[a-zA-Z0-9_-]{10,}|(?:OPENAI|ARK)_API_KEY|Error:\s+at\s+)/ },
   { code: 'UNREQUESTED_URL', regex: /https?:\/\/\S+/i, skipWhenAllowUrls: true },
 ];
 

@@ -58,10 +58,17 @@
 ```bash
 npm ci
 npm run etl
-cp .env.example .env.local
+cp -n .env.example .env.local
 ```
 
-在 `.env.local` 填写 `OPENAI_API_KEY`。已有该文件时直接编辑即可。默认模型为 `gpt-6.2-sol`，默认协议为 `chat_completions`。官方 `gpt-6.2-sol` 在 Chat Completions 的可用推理档位拒绝原生函数工具，因此对该模型的行动决策直接使用 Responses，需求解析和文案撰写继续使用选定协议。使用自定义网关时，所有模式都遵循所选协议。用 `OPENAI_BASE_URL` 指定含 API 路径前缀的网关地址，支持 Responses 的端点可设置 `OPENAI_API_PROTOCOL=responses`。
+在 `.env.local` 设置 `MODEL_PROVIDER`，或在服务端环境中设置同名变量。两套密钥可以同时保留。改动后重启服务，新的对话会使用选定模型。
+
+| `MODEL_PROVIDER` | 模型 | 服务端密钥 | 接口 |
+| --- | --- | --- | --- |
+| `ark`（默认） | `deepseek-v4-1-flash-economy-261017` | `ARK_API_KEY` | 北京方舟 `https://ark.cn-beijing.volces.com/api/v3`，使用 Responses |
+| `openai` | `OPENAI_MODEL`，默认 `gpt-6.2-sol` | `OPENAI_API_KEY` | OpenAI 官方端点，或已有的 `OPENAI_BASE_URL` |
+
+要切回 OpenAI，只需把 `MODEL_PROVIDER=ark` 改成 `MODEL_PROVIDER=openai` 并重启。OpenAI 模式沿用 `OPENAI_API_PROTOCOL`（默认 `chat_completions`，可选 `responses`）。官方 `gpt-6.2-sol` 的行动决策使用 Responses，以支持函数工具；自定义 OpenAI 网关的所有模式均使用所选协议。
 
 ```bash
 npm run dev
@@ -87,8 +94,10 @@ Playwright 自行在本机启动服务，离线和真实模型测试分别使用
 
 ### 真实模型联调
 
-本地完成安装与浏览器准备后，在 `.env.local` 配好可访问的模型端点与 Key，执行 `npm run test:e2e:live`。该命令会加载服务端环境变量并运行 19 个浏览器场景，每个场景执行 3 次。无 Key 时全部自动跳过。请使用支持严格结构化输出与工具调用的端点。
+本地完成安装与浏览器准备后，配置所选模型的服务端密钥，执行 `npm run test:e2e:live`。该命令会加载与导购相同的配置，运行 19 个浏览器场景，每个场景执行 3 次。所选模型缺少密钥时全部自动跳过。自定义 OpenAI 端点须支持严格结构化输出与工具调用。
 
 每轮生成 JSONL Trace，测试按请求核对推荐事实、27 个评测字段及脱敏情况。通过关联的轮次归档到 `evidence/traces/eval-*.jsonl`（可设置 `TRACE_DIR`）。普通会话写入已被 Git 忽略的 `local-*.jsonl`，模拟测试轨迹标记 `mock_llm`。默认关闭原始用户文本，费用在未配置单价时记录为 `null`。
+
+100 题评测也读取 `MODEL_PROVIDER`。每个日期批次记录所用服务商和模型；断点续跑时沿用同一配置，切换模型后另开新日期批次。方舟报告展示接口实际返回的 token 用量，费用以服务商账单为准。
 
 [M5 官方模型验收报告](evidence/evaluations/2026-12-01_m5-live.md) · [研发与门禁记录](evidence/development-log.md) · [评估方案与用例](docs/05_Evaluation.md) · [服务端配置模板](.env.example)

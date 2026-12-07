@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { appendFile, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { getModelConfig } from '../../src/lib/model-config';
 import type { ChatTurnResponse, EffectiveRequirements, TurnResponseKind } from '../../src/lib/types';
 
 const traceKeys = [
@@ -53,6 +54,11 @@ export async function archiveLiveTurn(dir: string, response: TurnIdentity, expec
   ensure(ends.length === 1 && records.at(-1) === ends[0], '每轮必须有唯一且完整的 turn_end');
   const summary = ends[0]!;
   for (const key of traceKeys) ensure(Object.hasOwn(summary,key), 'Trace 缺少字段 ' + key);
+  const selected = getModelConfig();
+  for (const event of [starts[0]!, summary]) {
+    ensure(event.model_provider === selected.provider && event.model_name === selected.model,
+      'Trace 服务商或模型与本次真实评测配置不一致');
+  }
   ensure(records.every(e => !e.mock_llm && e.session_id === session), '真实评测不能混入其他会话或模拟记录');
   ensure(summary.session_epoch === response.session_epoch && summary.requirement_revision === response.requirement_revision,
     'Trace 修订号或会话版本与浏览器收到的响应不一致');
@@ -60,9 +66,11 @@ export async function archiveLiveTurn(dir: string, response: TurnIdentity, expec
   const meta = starts[0]!.user_input_meta as {raw_text_for_eval?: unknown} | null;
   ensure(meta === null || meta?.raw_text_for_eval === null, '真实评测不能归档原始用户文本');
   const json = JSON.stringify(records);
-  ensure(!json.includes(response.session_id) && !/"(?:reasoning|reasoning_content|authorization|OPENAI_API_KEY)"\s*:|sk-[A-Za-z0-9_-]{15,}/i.test(json), 'Trace 未通过凭据、隐私与隐藏推理检查');
-  const apiKey = process.env.OPENAI_API_KEY;
-  ensure(!apiKey || apiKey.length < 8 || !json.includes(apiKey), 'Trace 包含服务端凭据');
+  ensure(!json.includes(response.session_id) && !/"(?:reasoning|reasoning_content|authorization|(?:ARK_|OPENAI_)?API_KEY)"\s*:|sk-[A-Za-z0-9_-]{15,}/i.test(json), 'Trace 未通过凭据、隐私与隐藏推理检查');
+  for (const key of [process.env.ARK_API_KEY, process.env.OPENAI_API_KEY]) {
+    const secret = key?.trim();
+    ensure(!secret || !json.includes(secret), 'Trace 包含服务端凭据');
+  }
 
   const archiveId = `eval-${run.date}-${run.caseId}-r${run.repeat}-${session}`;
   const output = records.map(event => JSON.stringify({

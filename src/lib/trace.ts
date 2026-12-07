@@ -4,6 +4,7 @@ import { appendFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import type { EffectiveRequirements, SessionState } from './types';
 import { getEnv } from './env';
+import type { ModelConfig } from './model-config';
 import { SYSTEM_PROMPT_VERSION } from '@/agent/prompts';
 import type { HarnessConfig } from '@/agent/config';
 
@@ -34,6 +35,10 @@ const dataSnapshots = {
   gpu_csv: 'gpu-mark.csv (V1.0)',
 };
 function redactText(text: string) {
+  for (const key of [process.env.ARK_API_KEY, process.env.OPENAI_API_KEY]
+    .map(value => value?.trim()).filter((v): v is string => Boolean(v)).sort((a, b) => b.length - a.length)) {
+    text = text.replaceAll(key, '[已脱敏]');
+  }
   return text.replace(/(?:Bearer\s+\S+|sk-[\w-]+|[\w.+%-]+@[\w.-]+\.[A-Za-z]+|(?<!\d)1[3-9]\d{9}(?!\d)|https?:\/\/\S+)/gi, '[已脱敏]');
 }
 
@@ -77,6 +82,8 @@ export class TurnTrace {
   private readonly sessionHash: string;
   private readonly runId: string;
   private readonly id: string;
+  private readonly model: string;
+  private readonly provider: ModelConfig['provider'];
   private actions: string[] = [];
   private interceptions: Record<string, unknown>[] = [];
   private gateInterceptions: { stage: string; code: string }[] = [];
@@ -88,16 +95,19 @@ export class TurnTrace {
   callMode = 'none';
   usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
   constructor(private writer: TraceWriter, private s: SessionState, private entry: string, requestId: string, config: HarnessConfig, userText?: string) {
+    const env = getEnv();
+    this.model = env.model;
+    this.provider = env.provider;
     this.sessionHash = hash(s.session_id);
     const date = new Date().toISOString().slice(0, 10).replaceAll('-', '');
     this.runId = 'local-' + date + '-' + this.sessionHash.slice(0, 8);
     this.id = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(requestId) ? requestId : hash(requestId);
     this.emit('turn_start', {
-      entry_route: entry, model_name: getEnv().OPENAI_MODEL, prompt_version: SYSTEM_PROMPT_VERSION, data_snapshots: dataSnapshots,
+      entry_route: entry, model_name: this.model, model_provider: this.provider, prompt_version: SYSTEM_PROMPT_VERSION, data_snapshots: dataSnapshots,
       harness_config: { request_timeout_ms: config.REQUEST_TIMEOUT_MS, max_action_steps: config.MAX_ACTION_STEPS,
         max_correction_retries: config.MAX_CORRECTION_RETRIES, max_transient_retries: config.MAX_TRANSIENT_RETRIES },
       user_input_meta: userText !== undefined ? { char_length: userText.length, sha256_prefix: hash(userText),
-        raw_text_for_eval: getEnv().TRACE_INCLUDE_RAW_USER_TEXT ? redactText(userText) : null } : null,
+        raw_text_for_eval: env.TRACE_INCLUDE_RAW_USER_TEXT ? redactText(userText) : null } : null,
     });
   }
   private emit(event_type: string, payload: Record<string, unknown>) {
@@ -148,7 +158,7 @@ export class TurnTrace {
   }
   async end(result: string, stop: string) {
     this.emit('turn_end', { entry_route: this.entry, call_mode: this.callMode,
-      model_name: getEnv().OPENAI_MODEL, prompt_version: SYSTEM_PROMPT_VERSION, data_snapshots: dataSnapshots,
+      model_name: this.model, model_provider: this.provider, prompt_version: SYSTEM_PROMPT_VERSION, data_snapshots: dataSnapshots,
       ...this.stateSummary(), action_trace: this.actions, action_interceptions: this.interceptions,
       publish_gate_interceptions: this.gateInterceptions, format_retry_count: this.corrections,
       tool_statuses: this.statuses, ...evaluationSnapshot(this.s), shown_sku_ids: [...this.s.shown_sku_ids],

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import Ajv from 'ajv';
-import { parseTurn } from './driver';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Driver, answer, decide, parse, parseTurn } from './driver';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SYSTEM_PROMPT } from '@/agent/prompts';
 import { CapabilityClarificationArgsSchema } from '@/agent/schemas';
 import type { LlmRequest } from '@/lib/openai';
@@ -17,6 +17,10 @@ function assertStrict(node: unknown) {
   }
   Object.values(node).forEach(assertStrict);
 }
+
+beforeEach(() => {
+  vi.stubEnv('MODEL_PROVIDER', 'openai');
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -206,4 +210,98 @@ it('discards gateway error details and headers while preserving retry classifica
   expect(error).toMatchObject({status: 503, message: 'Model request failed'});
   expect(JSON.stringify(error) + String(error)).not.toMatch(/secret-test-fixture|private/);
   expect(mockFetch).toHaveBeenCalledTimes(1);
+});
+
+describe('Ark and OpenAI profile isolation', () => {
+  const arkModel = 'deepseek-v4-1-flash-economy-261017';
+  const arkBase = 'https://ark.cn-beijing.volces.com/api/v3';
+
+  it.each<LlmRequest['mode']>(['parse','decide','batch','compare'])('sends %s only to Ark Responses by default', async mode => {
+    vi.stubEnv('MODEL_PROVIDER', undefined);
+    vi.stubEnv('ARK_API_KEY', 'ark-offline-key');
+    vi.stubEnv('OPENAI_API_KEY', 'openai-offline-key');
+    vi.stubEnv('OPENAI_BASE_URL', 'https://wrong.invalid/v1');
+    vi.stubEnv('OPENAI_MODEL', 'wrong-model');
+    vi.stubEnv('OPENAI_API_PROTOCOL', 'invalid-protocol');
+    vi.stubEnv('OPENAI_ORG_ID', 'other-org');
+    vi.stubEnv('OPENAI_PROJECT_ID', 'other-project');
+    vi.stubEnv('OPENAI_CUSTOM_HEADERS', 'X-Other-Key: other-secret\nAuthorization: Bearer wrong-key');
+    const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(Response.json({object:'response', output:[]}));
+    vi.stubGlobal('fetch', mockFetch);
+    const {openaiClient} = await import('@/lib/openai');
+    await openaiClient.call({mode, context:{}, tools:['submit_reply']}, new AbortController().signal);
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [url, init] = mockFetch.mock.calls[0]!;
+    expect(String(url)).toBe(arkBase + '/responses');
+    const headers = new Headers(init?.headers);
+    expect(headers.get('authorization')).toBe('Bearer ark-offline-key');
+    for (const name of ['openai-organization', 'openai-project', 'x-other-key']) expect(headers.has(name)).toBe(false);
+    const body = JSON.parse(String(init?.body));
+    expect(body).toMatchObject({model:arkModel, store:false, temperature:mode === 'parse' ? 0 : 0.2});
+    expect(body).not.toHaveProperty('reasoning');
+    if (mode === 'decide') {
+      expect(body).toMatchObject({tools:[{name:'submit_reply', strict:true}], tool_choice:'required', parallel_tool_calls:true});
+      assertStrict(body.tools[0].parameters);
+    } else {
+      expect(body.text.format).toMatchObject({type:'json_schema', strict:true});
+      assertStrict(body.text.format.schema);
+    }
+  });
+
+  it('rejects unknown providers and missing selected credentials before any request', async () => {
+    const mockFetch = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', mockFetch);
+    const {getModelConfig} = await import('@/lib/model-config');
+    const {openaiClient} = await import('@/lib/openai');
+    for (const provider of ['ark','openai']) {
+      vi.stubEnv('MODEL_PROVIDER', provider);
+      vi.stubEnv('ARK_API_KEY', provider === 'ark' ? '  ' : 'fixture-ark');
+      vi.stubEnv('OPENAI_API_KEY', provider === 'openai' ? '' : 'fixture-openai');
+      expect(getModelConfig()).toMatchObject({provider, apiKey:''});
+      await expect(openaiClient.call({mode:'parse',context:{}}, new AbortController().signal)).rejects.toThrow();
+    }
+    vi.stubEnv('MODEL_PROVIDER','typo');
+    expect(getModelConfig).toThrow('MODEL_PROVIDER must be ark or openai');
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('switches endpoint and bearer credential and picks up credential rotation without a module reload', async () => {
+    vi.stubEnv('OPENAI_API_KEY', 'fixture-openai');
+    vi.stubEnv('OPENAI_MODEL', undefined);
+    vi.stubEnv('OPENAI_BASE_URL', undefined);
+    vi.stubEnv('OPENAI_API_PROTOCOL', undefined);
+    vi.stubEnv('OPENAI_CUSTOM_HEADERS', undefined);
+    vi.stubEnv('ARK_API_KEY', 'fixture-ark');
+    const mockFetch = vi.fn<typeof fetch>().mockImplementation(async url => Response.json(
+      String(url).endsWith('/responses') ? {object:'response',output:[]} : {choices:[{message:{content:'{}'}}]}));
+    vi.stubGlobal('fetch', mockFetch);
+    const {getOpenAIClient,openaiClient} = await import('@/lib/openai');
+    for (const [provider, key] of [['openai','fixture-openai'],['ark','fixture-ark'],['ark','rotated-ark']] as const) {
+      vi.stubEnv('MODEL_PROVIDER',provider);
+      if (provider === 'ark') vi.stubEnv('ARK_API_KEY',key);
+      expect(getOpenAIClient()).toBe(getOpenAIClient());
+      await openaiClient.call({mode:'parse',context:{}}, new AbortController().signal);
+      const [url, init] = mockFetch.mock.calls.at(-1)!;
+      expect(String(url)).toBe(provider === 'ark' ? arkBase + '/responses' : 'https://api.openai.com/v1/chat/completions');
+      expect(JSON.parse(String(init?.body)).model).toBe(provider === 'ark' ? arkModel : 'gpt-6.2-sol');
+      expect(new Headers(init?.headers).get('authorization')).toBe('Bearer ' + key);
+    }
+  });
+
+  it.each(['ark','openai'] as const)('labels %s traces and redacts both opaque credentials when raw input is enabled', async provider => {
+    vi.stubEnv('MODEL_PROVIDER', provider);
+    vi.stubEnv('OPENAI_MODEL', 'fixture-openai-model');
+    vi.stubEnv('ARK_API_KEY', 'opaque.ark+fixture');
+    vi.stubEnv('OPENAI_API_KEY', 'opaque.openai+fixture');
+    vi.stubEnv('TRACE_INCLUDE_RAW_USER_TEXT','true');
+    vi.stubEnv('ENABLE_TRACE_LOG','false');
+    const d = new Driver();
+    await d.message('opaque.ark+fixture opaque.openai+fixture', parse(parseTurn(['ask_capabilities'])), decide(answer('支持核验四款游戏。')));
+    const endpoints = d.events.filter(e => e.event_type === 'turn_start' || e.event_type === 'turn_end');
+    expect(endpoints).toHaveLength(2);
+    for (const e of endpoints) expect(e).toMatchObject({model_provider:provider, model_name:provider === 'ark' ? arkModel : 'fixture-openai-model'});
+    expect(endpoints[0]).toMatchObject({user_input_meta:{raw_text_for_eval:'[已脱敏] [已脱敏]'}});
+    expect(JSON.stringify(d.events)).not.toContain('opaque.');
+  });
 });

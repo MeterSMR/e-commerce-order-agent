@@ -6,10 +6,12 @@ import type {
   ChatTurnResponse, GameRulesFile, ProductCatalogFile, TurnResponseKind,
 } from '../../src/lib/types';
 import { formatPrice, formatStorage } from '../../src/lib/formatters';
+import { getModelConfig } from '../../src/lib/model-config';
 import { evaluateHardConstraints } from '../../src/rules/hard-constraints';
 import { evaluateSingleGameSuitability } from '../../src/rules/game-suitability';
 
-test.skip(!process.env.OPENAI_API_KEY?.trim(), '需配置真实 OPENAI_API_KEY');
+const selectedModel = getModelConfig();
+test.skip(!selectedModel.apiKey?.trim(), `需配置当前服务商的 ${selectedModel.provider === 'ark' ? 'ARK_API_KEY' : 'OPENAI_API_KEY'}`);
 test.describe.configure({ timeout: 900_000 });
 
 const reference = '预算 10000 元以内，想玩英雄联盟，至少 16GB 内存';

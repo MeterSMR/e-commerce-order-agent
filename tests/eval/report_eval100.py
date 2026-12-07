@@ -10,6 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 from statistics import median
 
+from check_evidence import HISTORICAL_MODEL, matches_batch_model, read_model_manifest
 from grade_common import DATASET
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -93,16 +94,66 @@ def within_question_limit(turns):
     return True
 
 
+
+def model_label(provider, model):
+    if (provider, model) == HISTORICAL_MODEL:
+        return model
+    return f"{'方舟' if provider == 'ark' else 'OpenAI'} {model}"
+
+
+def reported_usage(calls):
+    if not calls:
+        return '本批没有模型调用'
+    fields = [('输入', 'prompt_tokens'), ('其中缓存输入', 'cached_input_tokens'), ('输出', 'completion_tokens')]
+    parts = []
+    for label, key in fields:
+        counts = [c[key] for c in calls if c[key] is not None]
+        if not counts:
+            parts.append(label + '未回传')
+            continue
+        covered = f'（{len(counts)}/{len(calls)} 次有记录）' if len(counts) != len(calls) else ''
+        parts.append(f'{label} {sum(counts):,} 词元{covered}')
+    return '，'.join(parts)
+
+
+def billing_text(usage, identity):
+    calls = f'模型共调用 {len(usage)} 次，平均每条 {len(usage)/100:.2f} 次。'
+    if identity != HISTORICAL_MODEL:
+        return ('费用待账单确认。' + calls + '平均费用是否达标待确认',
+                reported_usage(usage) + '。本项目未配置该模型的单价。')
+    known=[u for u in usage if None not in (u['prompt_tokens'],u['cached_input_tokens'],u['completion_tokens'])]
+    ordinary=sum(u['prompt_tokens']-u['cached_input_tokens'] for u in known)
+    cached=sum(u['cached_input_tokens'] for u in known)
+    generated=sum(u['completion_tokens'] for u in known)
+    usd=(ordinary*Decimal('2')+cached*Decimal('.10')+generated*Decimal('10'))/1_000_000
+    cost=f'约 {usd:.4f} 美元，折合 {usd*FX:.2f} 元人民币'
+    unknown_cache=[u for u in usage if u['cached_input_tokens'] is None and u['prompt_tokens'] is not None and u['completion_tokens'] is not None]
+    missing=len(usage)-len(known)-len(unknown_cache)
+    if unknown_cache:
+        low=usd+sum(u['prompt_tokens']*Decimal('.10')+u['completion_tokens']*10 for u in unknown_cache)/1_000_000
+        high=usd+sum(u['prompt_tokens']*2+u['completion_tokens']*10 for u in unknown_cache)/Decimal(1_000_000)
+        cost=f'有用量记录的部分约 {low:.4f}–{high:.4f} 美元，折合 {low*FX:.2f}–{high*FX:.2f} 元人民币。{len(unknown_cache)} 次调用未返回缓存拆分'
+    if missing:
+        cost='可核实部分'+cost+f'。另有 {missing} 次调用未返回完整用量，最终总额以账单为准'
+    average = f'平均每条 {usd/100:.4f} 美元，参考线 0.15 美元' if len(known)==len(usage) else f'按已知部分计算，平均每条至少 {usd/100:.4f} 美元，参考线 0.15 美元'
+    note = f'费用按普通输入 {ordinary:,}、缓存输入 {cached:,}、输出 {generated:,} 个词元分别计价，每百万词元为 2、0.10、10 美元。按验收文档的预算口径折算（0.15 美元约合 1.10 元人民币）。'
+    return cost + '。' + calls + average, note
+
+
 def generate(date):
     from grade_c001_c050 import grade as first_grade
     from grade_c051_c100 import grade as last_grade
     from grade_common import merge_grades, common_grade
     batch=ROOT/'evidence/traces'/('eval-100-'+date.replace('-',''))
+    manifest=read_model_manifest(batch)
+    identity=manifest or HISTORICAL_MODEL
     reviews=load(batch/'reviews.json')
     assert set(reviews)==set(DATASET) and len(reviews)==100
     items=[]
     for cid, case in DATASET.items():
         result=load(batch/cid/'result.json')
+        if not matches_batch_model(result, manifest):
+            raise ValueError(f'{cid}: model identity does not match the batch')
         base=merge_grades(common_grade(result), (first_grade if int(cid[1:])<=50 else last_grade)(result))
         # The recorded adjudication retains an evidence-based explanation for any changed finding.
         audit=reviews[cid]
@@ -129,20 +180,7 @@ def generate(date):
     def performance(ids, key):
         return rate(successes(ids,key),len(ids))
     usage=[call for t in allturns for call in t.get('api_calls',[])]
-    known=[u for u in usage if None not in (u['prompt_tokens'],u['cached_input_tokens'],u['completion_tokens'])]
-    ordinary=sum(u['prompt_tokens']-u['cached_input_tokens'] for u in known)
-    cached=sum(u['cached_input_tokens'] for u in known)
-    generated=sum(u['completion_tokens'] for u in known)
-    usd=(ordinary*Decimal('2')+cached*Decimal('.10')+generated*Decimal('10'))/1_000_000
-    cost=f'约 {usd:.4f} 美元，折合 {usd*FX:.2f} 元人民币'
-    unknown_cache=[u for u in usage if u['cached_input_tokens'] is None and u['prompt_tokens'] is not None and u['completion_tokens'] is not None]
-    missing=len(usage)-len(known)-len(unknown_cache)
-    if unknown_cache:
-        low=usd+sum(u['prompt_tokens']*Decimal('.10')+u['completion_tokens']*10 for u in unknown_cache)/1_000_000
-        high=usd+sum(u['prompt_tokens']*2+u['completion_tokens']*10 for u in unknown_cache)/Decimal(1_000_000)
-        cost=f'有用量记录的部分约 {low:.4f}–{high:.4f} 美元，折合 {low*FX:.2f}–{high*FX:.2f} 元人民币。{len(unknown_cache)} 次调用未返回缓存拆分'
-    if missing:
-        cost='可核实部分'+cost+f'。另有 {missing} 次调用未返回完整用量，最终总额以账单为准'
+    cost, billing_note = billing_text(usage, identity)
     retried = [c['id'] for c,_,ts,_,_ in items if any((t.get('trace') or {}).get('transient_retry_count',0)>0 for t in ts)]
     rate_limited = sum(call['status'] == 429 for call in usage)
     rows=[('整体通过',rate(total_pass,len(items))+f'，未通过 {100-total_pass-len(waits)} 条，待复核 {len(waits)} 条'),
@@ -167,7 +205,7 @@ def generate(date):
     attempts=sum(i in read_names for tr in traces for i in tr.get('action_trace',[]))
     rows.append(('无效重复查询',rate(duplicates,attempts)+'，上限 5%'))
     rows+= [('响应速度（不含等用户）',f'一半在 {median(times):.2f} 秒内，95% 在 {times[math.ceil(.95*len(times))-1]:.2f} 秒内，最慢 {max(times):.2f} 秒；门槛分别为 12、30、60 秒'),
-           ('本次总成本',cost+f'。模型共调用 {len(usage)} 次，平均每条 {len(usage)/100:.2f} 次。'+(f'平均每条 {usd/100:.4f} 美元，参考线 0.15 美元' if len(known)==len(usage) else f'按已知部分计算，平均每条至少 {usd/100:.4f} 美元，参考线 0.15 美元')),
+           ('本次总成本',cost),
            ('文案是否容易看懂','等待产品经理填写第三部分的 12 项评分，至少通过 10 项')]
     misses=[]
     for ids,key,threshold,title in [(REC,'rec',.9,'正常推荐'),(UNABLE,'unable',.95,'无法推荐原因'),
@@ -180,11 +218,13 @@ def generate(date):
     if not all(within_question_limit(ts) for ts in multi): misses.append('追问次数')
     if duplicates>attempts*.05: misses.append('重复查数')
     decision='暂不达标。未过门槛：'+'、'.join(misses) if misses else '自动指标已达标，等待产品经理评文案'
+    if not misses and identity != HISTORICAL_MODEL:
+        decision='已核验指标达标，费用待账单确认，文案待产品经理评审'
     lines=['# 笔记本 AI 导购 · 100 条真实选购测评', '', '## ① 一眼看懂的总成绩','',
-           f'**{decision}。** {date}，使用 gpt-6.2-sol，将六张表中的 100 条用例各跑一遍，含全部 30 条核心用例。三条试跑已计入本批，共记录 {len(traces)} 次页面操作。','',
+           f'**{decision}。** {date}，使用 {model_label(*identity)}，将六张表中的 100 条用例各跑一遍，含全部 30 条核心用例。三条试跑已计入本批，共记录 {len(traces)} 次页面操作。','',
            '| 看什么 | 实际表现 |','| --- | --- |',*[f'| {cell(k)} | {cell(v)} |' for k,v in rows],'',
            '通过率按整条用例计算，待复核未计通过。正常推荐只统计目标操作应出合格商品卡的用例，追问单款、比较和前置建批单独核查。无法推荐单独核对业务原因，执行故障仍计入原本应完成的用例。同一用例同类红线计一次。速度按每次页面操作统计，明细表的耗时是该用例各轮之和。','',
-           f'费用按普通输入 {ordinary:,}、缓存输入 {cached:,}、输出 {generated:,} 个词元分别计价，每百万词元为 2、0.10、10 美元。按验收文档的预算口径折算（0.15 美元约合 1.10 元人民币）。[逐条运行记录](../traces/{batch.name}/)','',
+           f'{billing_note}[逐条运行记录](../traces/{batch.name}/)','',
            '## ② 出问题的用例清单','','| 编号 | 严重度 | 用户问了什么 | AI 实际回复的关键内容 | 错在哪里（大白话） | 初步归因 |','| --- | --- | --- | --- | --- | --- |']
     flagged=[r for r in items if r[3]['verdict']!='pass']
     for c,rs,ts,v,a in sorted(flagged,key=lambda r:(0 if r[3]['redlines'] else 2 if r[3]['verdict']=='review' or r[4].get('minor') else 1,r[0]['id'])):

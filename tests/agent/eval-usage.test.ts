@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 beforeEach(() => {
+  vi.stubEnv('MODEL_PROVIDER', 'openai');
   vi.stubEnv('OPENAI_API_KEY', 'synthetic-eval-only');
   vi.stubEnv('OPENAI_BASE_URL', 'https://meter.invalid/v1');
   vi.stubEnv('OPENAI_MODEL', 'gpt-6.2-sol');

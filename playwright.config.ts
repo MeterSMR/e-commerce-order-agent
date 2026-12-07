@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { defineConfig, type PlaywrightTestConfig } from '@playwright/test';
 import { loadEnvConfig } from '@next/env';
+import { getModelConfig } from './src/lib/model-config';
 
 loadEnvConfig(process.cwd());
 const serve = existsSync('.next/BUILD_ID') ? 'start' : 'dev';
@@ -23,9 +24,9 @@ const selectedProjects = process.argv.flatMap((arg, index) =>
 const selected = (name: string) => selectedProjects.length === 0 || selectedProjects.includes(name);
 const webServer: NonNullable<PlaywrightTestConfig['webServer']> = [];
 if (selected('offline')) {
-  webServer.push(server(offlinePort, { OPENAI_API_KEY: '', ENABLE_TRACE_LOG: 'false' }));
+  webServer.push(server(offlinePort, { ARK_API_KEY: '', OPENAI_API_KEY: '', ENABLE_TRACE_LOG: 'false' }));
 }
-if (selected('live') && process.env.OPENAI_API_KEY?.trim()) {
+if (selected('live') && getModelConfig().apiKey?.trim()) {
   webServer.push(server(livePort, { ENABLE_TRACE_LOG: 'true', TRACE_INCLUDE_RAW_USER_TEXT: 'false',
     TRACE_DIR: process.env.TRACE_DIR || 'evidence/traces' }));
 }

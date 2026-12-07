@@ -16,7 +16,7 @@ stop_reason""".split())
 # Accept public reference URLs, source snapshot names and synthetic workbook text.
 # Inspect decoded JSON so escapes and whitespace cannot hide a forbidden field.
 PRIVATE_FIELDS = re.compile(
-    r'^(?:authorization|proxyauthorization|apikey|openaiapikey|accesstoken|refreshtoken|'
+    r'^(?:authorization|proxyauthorization|apikey|(?:openai|ark)(?:apikey|baseurl)|accesstoken|refreshtoken|'
     r'credentials?|privatekey|secret|headers|requestbody|responsebody|reasoning(?:content)?|'
     r'systemprompt|developerprompt|rawprompt|instructions|messages|chainofthought|hiddenreasoning|'
     r'env(?:iron(?:ment)?)?|stack(?:trace)?)$', re.I,
@@ -26,7 +26,7 @@ PRIVATE_TEXT = {
         r'\b(?:Bearer|Basic)\s+[A-Za-z0-9+/=._-]{8,}|\bsk-[\w-]{10,}|'
         r'\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{12,}|'
         r'\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}|-----BEGIN [^-]{0,20}PRIVATE KEY-----', re.I),
-    'environment assignment': re.compile(r'\b(?:OPENAI_API_KEY|OPENAI_BASE_URL|AWS_SECRET_ACCESS_KEY|DATABASE_URL)\s*=\s*[^\s]+', re.I),
+    'environment assignment': re.compile(r'\b(?:(?:OPENAI|ARK)_(?:API_KEY|BASE_URL)|AWS_SECRET_ACCESS_KEY|DATABASE_URL)\s*=\s*[^\s]+', re.I),
     'private path': re.compile(
         r'/(?:workspace|tmp|home|root|mnt|Users|var|opt|etc|app|usr)/|(?<![a-z0-9])[a-z]:[\\/]|'
         r'file://|(?:\bnode_modules/|\bsrc/[\w./-]+\.(?:tsx?|jsx?)\b|\bdata/runtime/(?:products|game-rules)\.json)', re.I),
@@ -47,13 +47,38 @@ def sha(value):
     return hashlib.sha256(value.encode('utf-8')).hexdigest()
 
 
+HISTORICAL_MODEL = ('openai', 'gpt-6.2-sol')
+
+
+def read_model_manifest(batch):
+    file = batch/'batch.json'
+    if not file.exists():
+        return None
+    data = json.loads(file.read_text(encoding='utf-8'))
+    if (not isinstance(data, dict) or set(data) != {'provider', 'model'}
+            or data['provider'] not in ('ark', 'openai') or not isinstance(data['model'], str)
+            or not data['model'] or data['model'] != data['model'].strip()
+            or not data['model'].isprintable()):
+        raise ValueError('invalid batch model manifest')
+    return data['provider'], data['model']
+
+
+def matches_batch_model(record, manifest):
+    provider, model = manifest or HISTORICAL_MODEL
+    if record.get('model_source') != 'live_' + provider or record.get('model') != model:
+        return False
+    if 'provider' not in record:  # Original full results can survive resumption of a legacy batch.
+        return (provider, model) == HISTORICAL_MODEL
+    return manifest is not None and record['provider'] == provider
+
+
 def configured_credentials():
     # The Python CLI also runs outside Next's dotenv-loaded process. Never log these values.
-    values = {os.environ.get('OPENAI_API_KEY', '')}
+    values = {os.environ.get(key, '') for key in ('OPENAI_API_KEY', 'ARK_API_KEY')}
     env_file = ROOT / '.env.local'
     if env_file.is_file():
         for line in env_file.read_text(encoding='utf-8').splitlines():
-            match = re.match(r'^\s*(?:export\s+)?OPENAI_API_KEY\s*=\s*(.*)$', line)
+            match = re.match(r'^\s*(?:export\s+)?(?:OPENAI|ARK)_API_KEY\s*=\s*(.*)$', line)
             if match:
                 value = match[1].strip()
                 if value.startswith(('"', "'")):
@@ -142,7 +167,7 @@ class PrivacyAudit:
 
 def check_file_inventory(batch, case_ids, require_reviews):
     expected = {f'{cid}/{name}' for cid in case_ids for name in ('result.json','trace.jsonl')}
-    allowed = expected | {f'{cid}/layout.json' for cid in case_ids} | {'reviews.json'}
+    allowed = expected | {f'{cid}/layout.json' for cid in case_ids} | {'reviews.json', 'batch.json'}
     if require_reviews:
         expected.add('reviews.json')
     if not batch.is_dir() or batch.is_symlink():
@@ -182,6 +207,10 @@ def check_run(date, require_reviews=True, core_repeat=None):
             raise ValueError('expected 30 unique core cases')
     check_file_inventory(batch, case_ids, require_reviews)
     privacy = PrivacyAudit(batch_name, cases)
+    manifest = read_model_manifest(batch)
+    provider, model = manifest or HISTORICAL_MODEL
+    if manifest is not None:
+        privacy.scan({'provider': provider, 'model': model}, 'batch.json')
     counters=Counter()
     seen_sessions=set()
     review_file = batch/'reviews.json'
@@ -200,7 +229,7 @@ def check_run(date, require_reviews=True, core_repeat=None):
         run=json.loads(txt)
         privacy.scan(run, cid)
         check(run.get('fingerprint') == privacy.fingerprints[cid], 'workbook fingerprint')
-        check(run['id']==cid and run['completed'] and run['model_source']=='live_openai' and run['model']=='gpt-6.2-sol','run identity')
+        check(run['id']==cid and run['completed'] and matches_batch_model(run, manifest),'run identity')
         turns = run['turns']
         if review_file.is_file():
             review = reviews[cid]
@@ -245,6 +274,11 @@ def check_run(date, require_reviews=True, core_repeat=None):
         for e in events:
             check(e['run_id']==batch_name+'-'+cid and e['evaluation_case']==cid and not e.get('mock_llm') and re.fullmatch('[0-9a-f]{12}',e['session_id']), 'session/source')
             check((e.get('user_input_meta') or {}).get('raw_text_for_eval') is None,'raw user message in trace')
+            if e['event_type'] in ('turn_start', 'turn_end'):
+                marker = e.get('model_provider')
+                legacy = 'model_provider' not in e and (provider, model) == HISTORICAL_MODEL
+                check(e.get('model_name') == model and (legacy or manifest is not None and marker == provider),
+                      'trace model identity')
         sids={e['session_id'] for e in events}
         check(len(sids)<=1 and not (sids & seen_sessions),'session collision')
         seen_sessions.update(sids)
@@ -252,6 +286,9 @@ def check_run(date, require_reviews=True, core_repeat=None):
             check(t['index']==pos and t['action']==c['steps'][pos-1]['action'],'workbook action')
             check(t['setup']==(pos<=c['setup_count']),'prerequisite')
             tr=t['trace']; r=t['response']
+            if (provider, model) != HISTORICAL_MODEL:
+                check((tr or {}).get('estimated_cost') is None and (t.get('token_usage') or {}).get('estimated_cost') is None,
+                      'cost without configured model pricing')
             if r is None:
                 check(t['http_status']!=200 and t['error_code'],'missing response')
                 counters['no_response']+=1
@@ -261,6 +298,8 @@ def check_run(date, require_reviews=True, core_repeat=None):
             check(rid not in seen_requests,'duplicate request')
             seen_requests.add(rid)
             ends=[e for e in events if e['event_type']=='turn_end' and e['request_id']==rid]
+            starts=[e for e in events if e['event_type']=='turn_start' and e['request_id']==rid]
+            check(len(starts)==1, 'turn_start association')
             check(ends==[tr],'turn_end association')
             check(r['session_id']==tr['session_id'] and r['requirement_revision']==tr['requirement_revision'] and t['page_text'],'public response')
             check(r.get('request_id',rid)==rid,'request correlation')
@@ -268,8 +307,14 @@ def check_run(date, require_reviews=True, core_repeat=None):
             check(len(calls)==tr['llm_call_count'],'model request count')
             for call in calls:
                 spent=[call[k] for k in ('prompt_tokens','cached_input_tokens','completion_tokens','total_tokens')]
-                if None in spent: counters['usage_incomplete']+=1
-                else: check(0<=spent[1]<=spent[0] and spent[0]+spent[2]==spent[3], 'API usage')
+                prompt, cached, completion, total = spent
+                check(all(n is None or type(n) is int and n >= 0 for n in spent), 'API usage')
+                if prompt is not None and cached is not None:
+                    check(cached <= prompt, 'API cached usage')
+                if None not in (prompt, completion, total):
+                    check(prompt + completion == total, 'API total usage')
+                if None in spent:
+                    counters['usage_incomplete']+=1
             counters['turns']+=1; counters['calls']+=len(calls)
         counters['cases']+=1;counters['unexecuted_steps']+=len(run['not_executed'])
     counters['unique_requests']=len(seen_requests); counters['sessions']=len(seen_sessions)
