@@ -1,20 +1,24 @@
-import { ArrowUpRight, Gamepad2 } from 'lucide-react';
+import { ArrowUpRight, Gamepad2, Layers3, Wallet } from 'lucide-react';
 
-export const EXAMPLE_PROMPTS = [
-  '预算 10000 元以内，想玩英雄联盟，至少 16GB 内存',
-  '想买台游戏本，预算 9000 左右，主要玩无畏契约，偶尔玩原神',
+const examples = [
+  { title: '按预算挑选', icon: Wallet, example: '预算 10000 元以内，想玩英雄联盟，至少 16GB 内存' },
+  { title: '兼顾几款游戏', icon: Layers3, example: '想买台游戏本，预算 9000 左右，主要玩无畏契约，偶尔玩原神' },
 ];
 
 export function WelcomeEmptyState({ onExample }: { onExample: (text: string) => void }) {
-  return <section className="welcome" data-testid="welcome-empty-state">
-    <span className="welcome-mark"><Gamepad2 size={35} strokeWidth={1.5} aria-hidden /></span>
-    <h3>你想玩什么游戏？</h3>
-    <p>告诉我预算和游戏，我会从本地目录核对配置，帮你挑选和比较机型。</p>
-    <div className="games" aria-label="支持的游戏">
-      {['英雄联盟', '无畏契约', '原神', '黑神话：悟空'].map(name => <span key={name}>{name}</span>)}
-    </div>
+  return <section className="welcome" aria-labelledby="welcome-title" data-testid="welcome-empty-state">
+    <span className="welcome-mark"><Gamepad2 size={34} strokeWidth={1.7} aria-hidden /></span>
+    <h3 id="welcome-title">你想玩什么游戏？</h3>
+    <p className="welcome-intro">告诉我预算和想玩的游戏，一起从本地目录里找出合适的笔记本。</p>
+    <p className="games"><strong>已支持</strong>英雄联盟、无畏契约、原神、黑神话：悟空</p>
     <div className="examples">
-      {EXAMPLE_PROMPTS.map((example, i) => <button key={example} type="button" data-testid={'example-prompt-' + i} onClick={() => onExample(example)}>{example}<ArrowUpRight size={17} aria-hidden /></button>)}
+      {examples.map(({ example, title, icon: Icon }, i) =>
+        <button key={example} type="button" data-testid={'example-prompt-' + i} onClick={() => onExample(example)}>
+          <span className="example-title"><Icon size={17} aria-hidden />{title}</span>
+          <span className="example-text">{example}</span>
+          <ArrowUpRight className="example-arrow" size={16} aria-hidden />
+        </button>
+      )}
     </div>
   </section>;
 }

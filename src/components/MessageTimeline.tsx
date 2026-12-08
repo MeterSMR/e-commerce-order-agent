@@ -25,7 +25,7 @@ export function MessageTimeline({ entries, busy, selected, onToggle, onCompare, 
     if (container && last instanceof HTMLElement) container.scrollTop = last.offsetTop - 12;
   }, [entries, busy]);
 
-  return <div className="timeline" ref={scrollRef} aria-label="本次选购对话">
+  return <div className="timeline" ref={scrollRef} role="log" aria-label="本次选购对话" aria-relevant="additions">
     {entries.map(entry => {
       switch (entry.kind) {
         case 'batch': return <RecommendationBatch key={entry.id} batch={entry.value} selected={selected} busy={busy} onToggle={onToggle} onCompare={onCompare} onMore={onMore} />;

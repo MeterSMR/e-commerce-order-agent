@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ChatTurnResponse, ConditionSummaryVM, UiTaskBadge } from '@/lib/types';
+import { AdvisorContext } from './AdvisorTrigger';
+import './advisor.css';
 import { ChatInputFooter } from './ChatInputFooter';
 import { ConditionSummaryBar } from './ConditionSummaryBar';
 import { FloatingLauncher } from './FloatingLauncher';
@@ -50,11 +52,15 @@ async function post(path: string, body: unknown, signal?: AbortSignal) {
   });
 }
 
-export function ShoppingWidget({ priceDate }: { priceDate: string }) {
+export function ShoppingWidget({ children, priceDate }: { children: ReactNode; priceDate: string }) {
+  const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [conversation, setConversation] = useState<Conversation>(emptyConversation);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const sessionId = useRef<string | null>(null);
   const epoch = useRef(1);
   const revision = useRef(0);
@@ -63,6 +69,7 @@ export function ShoppingWidget({ priceDate }: { priceDate: string }) {
   const resetting = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
+    setReady(true);
     const release = () => {
       if (!sessionId.current) return;
       const data = JSON.stringify({ session_id: sessionId.current, session_epoch: epoch.current });
@@ -71,7 +78,26 @@ export function ShoppingWidget({ priceDate }: { priceDate: string }) {
     window.addEventListener('pagehide', release);
     return () => { window.removeEventListener('pagehide', release); };
   }, []);
-  useEffect(() => { if (open) inputRef.current?.focus(); }, [open]);
+  const openAdvisor = useCallback((trigger: HTMLButtonElement, prompt?: string) => {
+    triggerRef.current = trigger;
+    if (prompt) setInput(current => current.trim() ? current : prompt);
+    setOpen(true);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (open) {
+      const dialog = dialogRef.current;
+      dialog?.showModal();
+      // On touch screens, leave the software keyboard closed until the user taps the field.
+      if (window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus({ preventScroll: true });
+      return () => dialog?.close();
+    }
+    if (triggerRef.current) {
+      const trigger = triggerRef.current.isConnected ? triggerRef.current : launcherRef.current;
+      trigger?.focus({ preventScroll: true });
+      triggerRef.current = null;
+    }
+  }, [open]);
 
   function resetView(newEpoch: number) {
     active.current = null;
@@ -169,17 +195,48 @@ export function ShoppingWidget({ priceDate }: { priceDate: string }) {
     }
   }
 
-  if (!open) return <FloatingLauncher onOpen={() => setOpen(true)} />;
-  return <section className="widget-panel" role="dialog" aria-labelledby="widget-title" data-testid="widget-panel">
-    <WidgetHeader badge={conversation.badge} started={conversation.started} onReset={reset} onCollapse={() => setOpen(false)} />
-    <ConditionSummaryBar summary={conversation.summary} />
-    {conversation.started ? <MessageTimeline entries={conversation.entries} busy={conversation.busy} selected={conversation.selected}
-      onToggle={id => setConversation(prev => ({ ...prev, selected: prev.selected.includes(id) ? prev.selected.filter(s => s !== id) : [...prev.selected, id] }))}
-      onCompare={() => void turn({ action: 'compare', sku_ids: conversation.selected })}
-      onMore={() => void turn({ action: 'load_more' })}
-      onRetry={failed_request_id => void turn({ action: 'retry', failed_request_id })} />
-      : <div className="welcome-area"><WelcomeEmptyState onExample={text => { setInput(text); inputRef.current?.focus(); }} /></div>}
-    <ChatInputFooter inputRef={inputRef} value={input} busy={conversation.busy} disclaimer={conversation.disclaimer}
-      onChange={setInput} onSend={() => void turn({ action: 'message', text: input.trim() })} />
-  </section>;
+  return (
+    <AdvisorContext.Provider value={ready ? openAdvisor : null}>
+      {children}
+      {!open ? <FloatingLauncher buttonRef={launcherRef} disabled={!ready} onOpen={openAdvisor} /> : (
+        <dialog
+          ref={dialogRef}
+          className="widget-panel"
+          aria-labelledby="widget-title"
+          data-testid="widget-panel"
+          onCancel={event => { event.preventDefault(); setOpen(false); }}
+          onClick={event => {
+            if (event.target !== event.currentTarget) return;
+            const bounds = event.currentTarget.getBoundingClientRect();
+            if (event.clientX < bounds.left || event.clientX > bounds.right ||
+              event.clientY < bounds.top || event.clientY > bounds.bottom) setOpen(false);
+          }}
+        >
+          <WidgetHeader badge={conversation.badge} started={conversation.started} onReset={reset} onCollapse={() => setOpen(false)} />
+          <ConditionSummaryBar summary={conversation.summary} />
+          {conversation.started ? (
+            <MessageTimeline
+              entries={conversation.entries}
+              busy={conversation.busy}
+              selected={conversation.selected}
+              onToggle={id => setConversation(prev => ({
+                ...prev, selected: prev.selected.includes(id) ? prev.selected.filter(s => s !== id) : [...prev.selected, id],
+              }))}
+              onCompare={() => void turn({ action: 'compare', sku_ids: conversation.selected })}
+              onMore={() => void turn({ action: 'load_more' })}
+              onRetry={failed_request_id => void turn({ action: 'retry', failed_request_id })}
+            />
+          ) : (
+            <div className="welcome-area">
+              <WelcomeEmptyState onExample={text => { setInput(text); inputRef.current?.focus(); }} />
+            </div>
+          )}
+          <ChatInputFooter
+            inputRef={inputRef} value={input} busy={conversation.busy} disclaimer={conversation.disclaimer}
+            onChange={setInput} onSend={() => void turn({ action: 'message', text: input.trim() })}
+          />
+        </dialog>
+      )}
+    </AdvisorContext.Provider>
+  );
 }

@@ -10,8 +10,8 @@ export function ProductCard({ card, checked, busy, onToggle }: {
   return <article className="product-card" data-testid={'product-card-' + card.sku_id}>
     <div className="product-heading">
       <h4 className="line-clamp-2" title={card.display_name}>{card.display_name}</h4>
-      <input type="checkbox" aria-label={'选择对比 ' + card.display_name} data-testid={'compare-checkbox-' + card.sku_id}
-        checked={checked} disabled={busy} onChange={onToggle} />
+      <label><input type="checkbox" aria-label={'选择对比 ' + card.display_name} data-testid={'compare-checkbox-' + card.sku_id}
+        checked={checked} disabled={busy} onChange={onToggle} /></label>
     </div>
     <p className="product-price">{card.price_label}</p>
     {card.price_condition_note && <p className="price-note">{card.price_condition_note}</p>}

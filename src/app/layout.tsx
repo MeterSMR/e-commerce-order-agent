@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: '笔记本频道 · 游戏本 AI 导购',
-  description: '基于本地商品目录与游戏配置要求的笔记本选购演示。',
+  title: '机研社 Laptop Lab · 笔记本选购指南',
+  description: '浏览笔记本机型与历史参考价，按预算、配置和游戏需求向 AI 导购咨询。',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

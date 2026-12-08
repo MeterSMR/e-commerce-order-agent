@@ -72,7 +72,9 @@ function error(req: AgentTurnRequest): ChatTurnResponse {
   });
 }
 
-async function setup(page: Page, respond: (req: AgentTurnRequest) => ChatTurnResponse | Promise<ChatTurnResponse>) {
+type TurnHandler = (req: AgentTurnRequest) => ChatTurnResponse | Promise<ChatTurnResponse>;
+
+async function visitHome(page: Page, respond: TurnHandler) {
   const requests: AgentTurnRequest[] = [];
   const resets: Array<{ session_id: string; session_epoch: number }> = [];
   await page.route('**/api/agent/reset', async route => {
@@ -88,8 +90,13 @@ async function setup(page: Page, respond: (req: AgentTurnRequest) => ChatTurnRes
   });
   await page.goto('/');
   await expect(page.getByTestId('widget-panel')).toHaveCount(0);
-  await page.getByTestId('widget-launcher').click();
   return { requests, resets };
+}
+
+async function setup(page: Page, respond: TurnHandler) {
+  const traffic = await visitHome(page, respond);
+  await page.getByTestId('widget-launcher').click();
+  return traffic;
 }
 
 async function send(page: Page, text = firstExample) {
@@ -100,6 +107,81 @@ async function send(page: Page, text = firstExample) {
 async function noOverflow(node: Locator) {
   expect(await node.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 }
+
+test('首页入口共用导购草稿，游戏预填只在发送后提交，Esc 归还焦点', async ({ page }) => {
+  const { requests, resets } = await visitHome(page, batch);
+  const hero = page.getByRole('button', { name: '开始 AI 选购' });
+  const header = page.getByRole('banner').getByRole('button', { name: 'AI 导购', exact: true });
+  const game = page.getByRole('region', { name: '按游戏选本' }).getByRole('button', { name: '原神' });
+  const input = page.getByTestId('chat-input');
+  const prompt = '我想玩《原神》，有哪些合适的笔记本？';
+  const draft = prompt + '预算 7000 元。';
+
+  await hero.click();
+  await expect(input).toHaveValue('');
+  await expect(input).toBeFocused();
+  await input.press('Escape');
+  await expect(page.getByTestId('widget-panel')).toHaveCount(0);
+  await expect(hero).toBeFocused();
+
+  await game.click();
+  await expect(input).toHaveValue(prompt);
+  await input.fill(draft);
+  await input.press('Escape');
+  await expect(game).toBeFocused();
+  await header.click();
+  await expect(input).toHaveValue(draft);
+  await expect(input).toBeFocused();
+  await input.press('Escape');
+  await expect(header).toBeFocused();
+
+  await hero.click();
+  await expect(input).toHaveValue(draft);
+  expect(requests).toHaveLength(0);
+  expect(resets).toHaveLength(0);
+  await page.getByTestId('chat-send-btn').click();
+  await expect(page.getByTestId('recommendation-batch')).toBeVisible();
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject({ action: 'message', text: draft });
+});
+
+test('手机目录可查看更多、按类别筛选，并核对机型参数、参考价及适用条件', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const shelf = page.getByRole('region', { name: '机型目录' });
+  const filters = shelf.getByRole('group', { name: '筛选机型类别' });
+  const items = shelf.getByRole('article');
+  await page.getByRole('link', { name: '浏览机型' }).click();
+  await expect(shelf.getByRole('heading', { name: '机型目录' })).toBeInViewport();
+  await expect(shelf.getByText(catalog.meta.price_captured_at)).toBeVisible();
+  await expect(filters.getByRole('button', { name: '全部机型' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(items).toHaveCount(6);
+  await shelf.getByRole('button', { name: '查看更多机型' }).click();
+  await expect(items).toHaveCount(12);
+
+  for (const category of ['游戏本', '轻薄办公本']) {
+    const button = filters.getByRole('button', { name: category, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(items).toHaveCount(6);
+    await expect(items.getByText(category, { exact: true })).toHaveCount(6);
+  }
+
+  const honor = products.get('ZOL-2121879')!;
+  const card = items.filter({ has: page.getByTitle(formatDisplayName(honor)) });
+  await expect(card.getByText('参考价', { exact: true })).toBeVisible();
+  await expect(card.getByText('¥6,299', { exact: true })).toBeVisible();
+  await expect(card.getByText(honor.price.price_conditions!, { exact: true })).toBeVisible();
+  const details = card.getByText('详细参数', { exact: true });
+  const cpu = card.getByText(honor.specs.cpu_model, { exact: true });
+  await expect(cpu).toBeHidden();
+  await details.click();
+  await expect(cpu).toBeVisible();
+  await noOverflow(page.locator('body'));
+  await noOverflow(page.locator('html'));
+  await details.click();
+  await expect(cpu).toBeHidden();
+});
 
 test('侧边停靠、920px 空态、示例仅填入；收起保留当前输入', async ({ page }) => {
   const { requests } = await setup(page, batch);
