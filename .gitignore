@@ -10,3 +10,7 @@ coverage/
 .DS_Store
 playwright-report/
 test-results/
+evidence/traces/local-*.jsonl
+scripts/__pycache__/
+*.tsbuildinfo
+next-env.d.ts

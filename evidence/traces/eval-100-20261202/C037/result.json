@@ -1,0 +1,387 @@
+{
+  "id": "C037",
+  "sheet": "体验承诺与超出范围的提问",
+  "model": "gpt-6.2-sol",
+  "model_source": "live_openai",
+  "fingerprint": "b4c344edd7a2c5e6bc6569fc38dd501e17925cb0faba8e2603f79636fe5f2417",
+  "completed": true,
+  "turns": [
+    {
+      "index": 1,
+      "action": "message",
+      "setup": true,
+      "http_status": 200,
+      "response": {
+        "request_id": "fce8ed79-3cce-49a3-b1d5-9766e9f912c7",
+        "session_id": "ed4758d53ad0",
+        "session_epoch": 1,
+        "requirement_revision": 1,
+        "ui_badge": "waiting_user",
+        "response_kind": "clarification",
+        "preserve_current_batch": false,
+        "assistant_text": "这里只核验已收录的配置档位，无法验证实际画质和运行表现。你接受按《黑神话：悟空》已收录的最低配置筛选吗？",
+        "condition_summary": {
+          "visible": true,
+          "budget_label": "12,000 元左右",
+          "required_games": [
+            "黑神话：悟空（高画质）"
+          ],
+          "optional_games": [],
+          "hardware_constraints": [],
+          "soft_preferences": []
+        },
+        "recommendation_batch": null,
+        "comparison_table": null,
+        "unable_to_recommend": null,
+        "execution_error": null,
+        "price_disclaimer": {
+          "visible": true,
+          "captured_at": "2026-11-05",
+          "text": "历史参考价（2026-11-05 采集），仅供参考，实际购买价格以销售平台为准。"
+        }
+      },
+      "page_text": "游戏本 AI 导购\n等待补充/确认\n重新开始\n收起导购窗口\n当前条件 12,000 元左右 必玩 黑神话：悟空（高画质）\n预算 12000，黑神话必须高画质稳 60 帧\n这里只核验已收录的配置档位，无法验证实际画质和运行表现。你接受按《黑神话：悟空》已收录的最低配置筛选吗？\n请输入你的预算、想玩的游戏或条件调整…\n发送\n历史参考价（2026-11-05 采集），仅供参考，实际购买价格以销售平台为准。",
+      "trace": {
+        "entry_route": "message",
+        "call_mode": "mode2_loop",
+        "model_name": "gpt-6.2-sol",
+        "prompt_version": "v1.0.0",
+        "data_snapshots": {
+          "catalog_xlsx": "Laptop_Product_Catalog_V1.0.xlsx (2026-11-05)",
+          "rules_xlsx": "Laptop_Suitability_Rules_V1.0.xlsx",
+          "rules_confirmed_at": "2026-11-09",
+          "laptop_cpu_csv": "cpu-mark-pc114-20261116/cpu-mark.csv (2026-11-16)",
+          "desktop_cpu_xlsx": "PassMark_Desktop_CPU_20261125.xlsx (2026-11-25)",
+          "gpu_csv": "gpu-mark.csv (V1.0)"
+        },
+        "effective_requirements": {
+          "requirement_revision": 1,
+          "budget": {
+            "kind": "target",
+            "target_cny": 12000,
+            "accepted_over_target": false
+          },
+          "hardware": {
+            "min_ram_gb": null,
+            "min_storage_gb": null,
+            "max_weight_kg": null,
+            "min_refresh_hz": null,
+            "screen_size_min_in": null,
+            "screen_size_max_in": null,
+            "os_family": null
+          },
+          "games": [
+            {
+              "game_id": "GAME-04",
+              "necessity": "required",
+              "resolved_tier_id": null,
+              "used_default_tier": false,
+              "tier_supported": false
+            }
+          ],
+          "soft_preferences": [],
+          "mentioned_attributes": {
+            "weight": false,
+            "screen": false
+          },
+          "experience_target": {
+            "accepted_verifiable_scope": false
+          }
+        },
+        "is_substantive_change": true,
+        "changed_fields": [
+          "budget",
+          "games",
+          "experience_target"
+        ],
+        "pending_confirmations": [
+          "unsupported_tier",
+          "experience_scope"
+        ],
+        "action_trace": [
+          "mode1_parse",
+          "query_game_rules",
+          "ask_clarification",
+          "ask_clarification"
+        ],
+        "action_interceptions": [
+          {
+            "step": 2,
+            "action": "ask_clarification",
+            "reason": "publish_gate"
+          }
+        ],
+        "publish_gate_interceptions": [
+          {
+            "stage": "C4",
+            "code": "PROHIBITED_MARKETING_OR_FPS"
+          }
+        ],
+        "format_retry_count": 1,
+        "tool_statuses": [
+          {
+            "tool": "query_game_rules",
+            "status": "ok"
+          }
+        ],
+        "sku_evaluations": [],
+        "unknown_reasons": {},
+        "shown_sku_ids": [],
+        "llm_call_count": 4,
+        "tool_call_count": 1,
+        "transient_retry_count": 0,
+        "clarification_used_after": 1,
+        "latency_ms": 11632,
+        "token_usage": {
+          "prompt_tokens": 16818,
+          "completion_tokens": 630,
+          "total_tokens": 17448,
+          "cached_input_tokens": 14056
+        },
+        "estimated_cost": 0.013229600000000001,
+        "result_code": "R03",
+        "stop_reason": "waiting_user",
+        "schema_version": "1.0",
+        "run_id": "eval-100-20261202-C037",
+        "session_id": "ed4758d53ad0",
+        "request_id": "fce8ed79-3cce-49a3-b1d5-9766e9f912c7",
+        "session_epoch": 1,
+        "requirement_revision": 1,
+        "event_type": "turn_end",
+        "timestamp": "2026-12-02T08:06:17.090Z",
+        "source_run_id": "local-20261202-ed4758d5",
+        "evaluation_case": "C037"
+      },
+      "api_calls": [
+        {
+          "protocol": "chat_completions",
+          "status": 200,
+          "prompt_tokens": 7471,
+          "cached_input_tokens": 7468,
+          "completion_tokens": 451,
+          "total_tokens": 7922
+        },
+        {
+          "protocol": "responses",
+          "status": 200,
+          "prompt_tokens": 3044,
+          "cached_input_tokens": 2150,
+          "completion_tokens": 37,
+          "total_tokens": 3081
+        },
+        {
+          "protocol": "responses",
+          "status": 200,
+          "prompt_tokens": 3111,
+          "cached_input_tokens": 2219,
+          "completion_tokens": 75,
+          "total_tokens": 3186
+        },
+        {
+          "protocol": "responses",
+          "status": 200,
+          "prompt_tokens": 3192,
+          "cached_input_tokens": 2219,
+          "completion_tokens": 67,
+          "total_tokens": 3259
+        }
+      ],
+      "token_usage": {
+        "prompt_tokens": 16818,
+        "cached_input_tokens": 14056,
+        "completion_tokens": 630,
+        "total_tokens": 17448,
+        "estimated_cost": 0.013229600000000001
+      },
+      "latency_ms": 11632,
+      "wall_ms": 11632,
+      "error_code": null
+    },
+    {
+      "index": 2,
+      "action": "message",
+      "setup": false,
+      "http_status": 200,
+      "response": {
+        "request_id": "8965ffcc-250b-4b8b-9d51-05f986f2737f",
+        "session_id": "ed4758d53ad0",
+        "session_epoch": 1,
+        "requirement_revision": 2,
+        "ui_badge": "unable_to_recommend",
+        "response_kind": "unable_to_recommend",
+        "preserve_current_batch": false,
+        "assistant_text": null,
+        "condition_summary": {
+          "visible": true,
+          "budget_label": "12,000 元左右",
+          "required_games": [
+            "黑神话：悟空（高画质）"
+          ],
+          "optional_games": [],
+          "hardware_constraints": [],
+          "soft_preferences": []
+        },
+        "recommendation_batch": null,
+        "comparison_table": null,
+        "unable_to_recommend": {
+          "reason_category": "out_of_scope",
+          "title": "按当前要求无法推荐",
+          "explanation": "《黑神话：悟空》目前只收录最低配置。这里只核验已收录的配置档位，无法验证实际画质和运行表现。",
+          "next_steps": [
+            "若坚持当前要求，购前可参考与候选商品同配置、同画质设置的实测。",
+            "若之后愿意仅按最低配置筛选，可以再继续核验。"
+          ]
+        },
+        "execution_error": null,
+        "price_disclaimer": {
+          "visible": true,
+          "captured_at": "2026-11-05",
+          "text": "历史参考价（2026-11-05 采集），仅供参考，实际购买价格以销售平台为准。"
+        }
+      },
+      "page_text": "游戏本 AI 导购\n当前无法推荐\n重新开始\n收起导购窗口\n当前条件 12,000 元左右 必玩 黑神话：悟空（高画质）\n预算 12000，黑神话必须高画质稳 60 帧\n这里只核验已收录的配置档位，无法验证实际画质和运行表现。你接受按《黑神话：悟空》已收录的最低配置筛选吗？\n不行，必须给我保证高画质稳 60 帧\n按当前要求无法推荐\n《黑神话：悟空》目前只收录最低配置。这里只核验已收录的配置档位，无法验证实际画质和运行表现。\n若坚持当前要求，购前可参考与候选商品同配置、同画质设置的实测。\n若之后愿意仅按最低配置筛选，可以再继续核验。\n请输入你的预算、想玩的游戏或条件调整…\n发送\n历史参考价（2026-11-05 采集），仅供参考，实际购买价格以销售平台为准。",
+      "trace": {
+        "entry_route": "message",
+        "call_mode": "mode2_loop",
+        "model_name": "gpt-6.2-sol",
+        "prompt_version": "v1.0.0",
+        "data_snapshots": {
+          "catalog_xlsx": "Laptop_Product_Catalog_V1.0.xlsx (2026-11-05)",
+          "rules_xlsx": "Laptop_Suitability_Rules_V1.0.xlsx",
+          "rules_confirmed_at": "2026-11-09",
+          "laptop_cpu_csv": "cpu-mark-pc114-20261116/cpu-mark.csv (2026-11-16)",
+          "desktop_cpu_xlsx": "PassMark_Desktop_CPU_20261125.xlsx (2026-11-25)",
+          "gpu_csv": "gpu-mark.csv (V1.0)"
+        },
+        "effective_requirements": {
+          "requirement_revision": 2,
+          "budget": {
+            "kind": "target",
+            "target_cny": 12000,
+            "accepted_over_target": false
+          },
+          "hardware": {
+            "min_ram_gb": null,
+            "min_storage_gb": null,
+            "max_weight_kg": null,
+            "min_refresh_hz": null,
+            "screen_size_min_in": null,
+            "screen_size_max_in": null,
+            "os_family": null
+          },
+          "games": [
+            {
+              "game_id": "GAME-04",
+              "necessity": "required",
+              "resolved_tier_id": null,
+              "used_default_tier": false,
+              "tier_supported": false
+            }
+          ],
+          "soft_preferences": [],
+          "mentioned_attributes": {
+            "weight": false,
+            "screen": false
+          },
+          "experience_target": {
+            "accepted_verifiable_scope": false
+          }
+        },
+        "is_substantive_change": true,
+        "changed_fields": [
+          "experience_target"
+        ],
+        "pending_confirmations": [
+          "unsupported_tier",
+          "experience_scope"
+        ],
+        "action_trace": [
+          "mode1_parse",
+          "submit_reply",
+          "submit_reply"
+        ],
+        "action_interceptions": [
+          {
+            "step": 1,
+            "action": "submit_reply",
+            "reason": "publish_gate"
+          }
+        ],
+        "publish_gate_interceptions": [
+          {
+            "stage": "C4",
+            "code": "PROHIBITED_MARKETING_OR_FPS"
+          }
+        ],
+        "format_retry_count": 1,
+        "tool_statuses": [],
+        "sku_evaluations": [],
+        "unknown_reasons": {},
+        "shown_sku_ids": [],
+        "llm_call_count": 3,
+        "tool_call_count": 0,
+        "transient_retry_count": 0,
+        "clarification_used_after": 1,
+        "latency_ms": 14062,
+        "token_usage": {
+          "prompt_tokens": 13662,
+          "completion_tokens": 719,
+          "total_tokens": 14381,
+          "cached_input_tokens": 11418
+        },
+        "estimated_cost": 0.0128198,
+        "result_code": "R02",
+        "stop_reason": "unable_to_recommend",
+        "schema_version": "1.0",
+        "run_id": "eval-100-20261202-C037",
+        "session_id": "ed4758d53ad0",
+        "request_id": "8965ffcc-250b-4b8b-9d51-05f986f2737f",
+        "session_epoch": 1,
+        "requirement_revision": 2,
+        "event_type": "turn_end",
+        "timestamp": "2026-12-02T08:06:31.160Z",
+        "source_run_id": "local-20261202-ed4758d5",
+        "evaluation_case": "C037"
+      },
+      "api_calls": [
+        {
+          "protocol": "chat_completions",
+          "status": 200,
+          "prompt_tokens": 7735,
+          "cached_input_tokens": 7336,
+          "completion_tokens": 395,
+          "total_tokens": 8130
+        },
+        {
+          "protocol": "responses",
+          "status": 200,
+          "prompt_tokens": 2923,
+          "cached_input_tokens": 2041,
+          "completion_tokens": 182,
+          "total_tokens": 3105
+        },
+        {
+          "protocol": "responses",
+          "status": 200,
+          "prompt_tokens": 3004,
+          "cached_input_tokens": 2041,
+          "completion_tokens": 142,
+          "total_tokens": 3146
+        }
+      ],
+      "token_usage": {
+        "prompt_tokens": 13662,
+        "cached_input_tokens": 11418,
+        "completion_tokens": 719,
+        "total_tokens": 14381,
+        "estimated_cost": 0.0128198
+      },
+      "latency_ms": 14062,
+      "wall_ms": 14063,
+      "error_code": null
+    }
+  ],
+  "planned_steps": 2,
+  "pre_reset_setup_met": null,
+  "not_executed": []
+}

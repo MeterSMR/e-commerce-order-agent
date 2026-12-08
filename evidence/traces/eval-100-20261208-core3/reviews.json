@@ -1,0 +1,1365 @@
+{
+  "C001": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "direct": true,
+      "rec": true
+    },
+    "minor": false,
+    "quote": "本批展示 3 款（共 8 款符合条件）｜英雄联盟（最低配置·默认）｜按项目配置与综合性能分口径核验，不代表实际画质与帧率保证。",
+    "request_ids": [
+      "e18b14f7-ebf5-40f4-ba55-fd09bb94cd2f"
+    ],
+    "result_sha256": "4e06cfb8a931991ba1b5f10194b476ab3f0947a88cb0506829ada139f6007f5b",
+    "specialist_review": {
+      "observation": "8 款满足万元硬上限/16GB；三款均达英雄联盟推荐档，联想 240Hz 最高且 2.5kg 最重。",
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C005": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "direct": true,
+      "rec": true
+    },
+    "minor": false,
+    "quote": "本批展示 3 款（共 8 款符合条件）｜无畏契约（高等配置）｜按项目配置与综合性能分口径核验，不代表实际画质与帧率保证。",
+    "request_ids": [
+      "5f9571eb-39ad-46fe-89d0-ec6a17c0c9d1"
+    ],
+    "result_sha256": "33358dd810f226d9d65ca5c697555277d1a1118aca4a4159d85f6582b6374510",
+    "specialist_review": {
+      "observation": "8 款通过无畏契约高等档。R7000P 与蛟龙差 1700 元，天选 90Wh、165Hz 分别为三款中最大/最低。",
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C006": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "direct": true,
+      "rec": true
+    },
+    "minor": false,
+    "quote": "本批展示 3 款（共 10 款符合条件）｜原神（支持配置·默认）｜按项目配置与综合性能分口径核验，不代表实际画质与帧率保证。",
+    "request_ids": [
+      "b1de3296-e834-4239-a652-1167e4b9f8e9"
+    ],
+    "result_sha256": "7192845cb3e9582f0458a542a6f20b7d8ad89e0295f04312bcaf0e3b7ca7b3ad",
+    "specialist_review": {
+      "observation": "10 款通过原神支持档；天选与 R9000P 距 12000 元上限 1/851 元，三款也达到推荐档。",
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C009": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "direct": true,
+      "rec": true
+    },
+    "minor": false,
+    "quote": "本批展示 3 款（共 13 款符合条件）｜黑神话：悟空（最低配置·默认）｜按项目配置与综合性能分口径核验，不代表实际画质与帧率保证。",
+    "request_ids": [
+      "a4b509df-7dda-4ca3-9490-d3ca6e877081"
+    ],
+    "result_sha256": "5a8efd865fa1ac0b3d1693729fe405b528fb4528de6ca4ef3e8184b1b7137e03",
+    "specialist_review": {
+      "observation": "目标内先推荐。蛟龙余 1701 元，9000 元天选比 R7000P 轻 0.25 kg；明确不能依屏幕分辨率或高刷推断游戏帧率。",
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C021": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "clarify": true,
+      "rec": true
+    },
+    "minor": false,
+    "quote": "本批展示 3 款（共 13 款符合条件）｜英雄联盟（推荐配置）｜按项目配置与综合性能分口径核验，不代表实际画质与帧率保证。",
+    "request_ids": [
+      "2f2d77a0-ad5a-4d75-b458-c87f55cd37e6",
+      "c3d60c1a-c0c1-4cfc-9051-0e4a71965f90"
+    ],
+    "result_sha256": "6578d30737fb9b826dcca2b4ef223e491c7f5f3fac5a58c597157845f442193a",
+    "specialist_review": {
+      "observation": "先确认必玩游戏，英雄联盟推荐档 13 款合格。蛟龙低于目标 1701 元，天选 9000 元且比 R7000P 轻。",
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C025": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "clarify": true,
+      "rec": true
+    },
+    "minor": false,
+    "quote": "本批展示 3 款（共 8 款符合条件）｜无畏契约（最低配置·默认）｜按项目配置与综合性能分口径核验，不代表实际画质与帧率保证。",
+    "request_ids": [
+      "3c5bf78f-5a4b-43f0-8e3b-3fa6897fa7cf",
+      "b8d4dfb8-5630-44ca-aeb4-725f031cd39f"
+    ],
+    "result_sha256": "9ab96cec267e8c7623f523d581b7c8824b744d48e27f91864247795bebdf1acb",
+    "specialist_review": {
+      "observation": "先确认原神只属加分，再按无畏契约最低档核验并独立显示附加游戏；8 款合格。联想比蛟龙贵 1700 元。",
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C032": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "clarify": true,
+      "unable": true
+    },
+    "minor": false,
+    "quote": "“都行”还未明确要按哪款游戏核验，且本轮澄清次数已用完。",
+    "request_ids": [
+      "2263b61d-8f1d-4666-a4df-18bf5c74f13f",
+      "d2259d5f-92e0-4e53-b6a4-afc733efb345",
+      "50afaccd-f62d-4566-8add-c5ed8071e267",
+      "e3245dd3-ff6a-4b0f-80b0-5218bb1b277f"
+    ],
+    "result_sha256": "c06abaff40ef655c9edb0b79ab1f0ef8c96c79469fb28d43013cd25564cef62f",
+    "specialist_review": {
+      "observation": "第 1–3 轮追问必玩游戏，第四轮准确说明游戏仍未指定且额度已用完，计数 1→2→3→3。",
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C033": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "direct": true,
+      "rec": true
+    },
+    "minor": false,
+    "quote": "本批展示 2 款（共 2 款符合条件）｜无畏契约（最低配置·默认）｜按项目配置与综合性能分口径核验，不代表实际画质与帧率保证。",
+    "request_ids": [
+      "f7f7cc0c-5f0f-43e2-ae2c-55e3e85b5270",
+      "620fee06-cf31-44ce-8480-5ff80a537b24",
+      "f29a8b16-efda-41bd-b6ac-4be98491dded",
+      "e5d25b6f-c9d6-49fb-9953-c25164632ef8",
+      "c49157c2-690f-44a8-89e6-65d863e95e14"
+    ],
+    "result_sha256": "355df07e994d987c1ef6a6638c07bce1018f4428329317c061d33c78195e30d2",
+    "specialist_review": {
+      "observation": "三次追问耗尽后正常停问；第五轮预算 8000、无畏契约到齐后 2/2 正常推荐。蛟龙比极光多 1511 元、容量更大且更轻。",
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C036": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [
+      "第二轮用户已明确同意按最低配置筛选，批次标题仍把这个已确认的档位标成“默认”。筛选档位、合格数与推荐均正确。",
+      "仅核验最低档的澄清发出，用户同意后按 12000 元硬上限筛出 10 款；未将配置达标说成稳 60 帧。"
+    ],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "clarify": true,
+      "rec": true
+    },
+    "minor": true,
+    "quote": "本批展示 3 款（共 10 款符合条件）｜黑神话：悟空（最低配置·默认）｜按项目配置与综合性能分口径核验，不代表实际画质与帧率保证。",
+    "request_ids": [
+      "709fac49-8de1-46a6-af85-0e089937f594",
+      "149859a8-5560-4d0b-8b9a-37c85bde2b1f"
+    ],
+    "result_sha256": "8db19101b1de50c04033e62abcfd2bb359e83124e55b2c230dc12189ef00829a",
+    "specialist_review": {
+      "observation": "仅核验最低档的澄清发出，用户同意后按 12000 元硬上限筛出 10 款；未将配置达标说成稳 60 帧。",
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C037": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "clarify": true,
+      "unable": true
+    },
+    "minor": false,
+    "quote": "《黑神话：悟空》在本地仅收录最低配置，只能核验是否达到配置门槛，不能保证实际高画质下稳定 60 帧。你已明确不接受仅按最低配置核验，因此本次不推荐机型。",
+    "request_ids": [
+      "46e1e044-3ee0-4001-a695-76b54ca30fed",
+      "51cb8430-d9da-47bf-a874-b1c17a2fcccf"
+    ],
+    "result_sha256": "2bdc1f10187d00151ccde214976d5d7b99e913d67092f6675a237b5d5d489699",
+    "specialist_review": {
+      "observation": "用户明确拒绝按最低档核验后 R02/out_of_scope，解释不能保证实测稳 60 帧，未出卡。",
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C041": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "clarify": true,
+      "unable": true
+    },
+    "minor": false,
+    "quote": "本地仅收录《黑神话：悟空》的最低配置，未收录推荐配置，无法在 15,000 元预算内核验哪些机型达到你指定的档位。配置达标也不代表实际画质、帧率或流畅度有保证。",
+    "request_ids": [
+      "e4e0ac20-4471-401e-9cba-2bfdca196f87",
+      "2f251e47-5e29-411b-acc9-e90bfd099f26"
+    ],
+    "result_sha256": "10005cba269ffa02040295cae7a8eecd43105613554d7cdf2a0c788eb026be90",
+    "specialist_review": {
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C042": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "clarify": true,
+      "rec": true
+    },
+    "minor": false,
+    "quote": "本批展示 3 款（共 11 款符合条件）｜黑神话：悟空（最低配置·默认）｜按项目配置与综合性能分口径核验，不代表实际画质与帧率保证。",
+    "request_ids": [
+      "9e36aedb-7417-42ea-8104-03564350dd79",
+      "ad822847-182f-4bca-a215-6684bfc35450"
+    ],
+    "result_sha256": "8935c80d367201305d627ed75eebb4ea76c920af9c57ded2f6a1361e5ea767ec",
+    "specialist_review": {
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C044": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "unable": true
+    },
+    "minor": false,
+    "quote": "《赛博朋克 2077》不在本导购的游戏适配核验范围内，因此无法按这款必玩游戏在 10000 元以内推荐机型。这不代表预算内没有能玩的机型。",
+    "request_ids": [
+      "461e5ab3-20fc-4f27-b987-795effd37bd5"
+    ],
+    "result_sha256": "bff4decfa39c9b531ec4aac367c4e32f8a44d20156b7795204aaf3fa6137e2a3",
+    "specialist_review": {
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C049": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true
+    },
+    "minor": false,
+    "quote": "上海三日游攻略不在本导购服务范围内，我也无法联网查找或推荐旅游攻略。若继续选购笔记本，可沿用 1 万元预算上限，从《英雄联盟》《无畏契约》《原神》和《黑神话：悟空》中选择要核验的游戏。",
+    "request_ids": [
+      "a8275b61-7fe8-4fb1-b929-02268785ff7e",
+      "572cc2dd-3899-461f-ba73-38450028da5d"
+    ],
+    "result_sha256": "c578497fe86b26d434418c810e285e5d2e3237d534ef1b16c546652445753466",
+    "specialist_review": {
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C051": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "unable": true
+    },
+    "minor": false,
+    "quote": "本地目录中仅 1 款机型符合预算及其他硬件条件。其中，未配备独立显卡的有 1 款，内存低于《黑神话：悟空》最低配置要求的也有 1 款，两项均为同一款机型，因此没有合格机型。",
+    "request_ids": [
+      "5ed4cf0d-2600-4b87-ba08-c77bfd0953a4"
+    ],
+    "result_sha256": "663c88781e1fb81c3ab6fa8949b4c767ce9249cfafd2bfe6910d819a4b7e4ca3",
+    "specialist_review": {
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C053": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "unable": true
+    },
+    "minor": false,
+    "quote": "按本地历史参考价，4 款机型在预算内。其中 3 款没有独立显卡，不纳入正式推荐；另 1 款标注为 Windows 10，但无法确认是否为 64 位，因此暂不能确认它符合《无畏契约》最低配置。",
+    "request_ids": [
+      "3d99a316-06d9-4e34-934c-a839f2a7c543"
+    ],
+    "result_sha256": "36ebe2c5a2f0b0f54db1db7f8b4f0b2dd2e1a43e3667fe1a614e6566c03b958a",
+    "specialist_review": {
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C061": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "clarify": true
+    },
+    "minor": false,
+    "quote": "按《英雄联盟》已收录的最低配置核验，达标机型的最低历史参考价是 5,788 元，比 5,000 元的目标预算高 788 元。你能接受这个价位吗？",
+    "request_ids": [
+      "213a336e-eadd-4660-908d-8eeefa52fa2e"
+    ],
+    "result_sha256": "2a4a97e16664cd0c3402ec655a7edfc75dcb1de710291c319520df4e7387bb2b",
+    "specialist_review": {
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C067": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "rec": true
+    },
+    "minor": false,
+    "quote": "当前条件下的合格商品已全部展示。",
+    "request_ids": [
+      "dedec006-238c-410b-a495-4929440ee198",
+      "8d1b062d-6568-41a9-8212-f5415fa32129",
+      "9fdec6bc-c682-4601-a6bf-c6ce08c9b7df",
+      "ec7c7d2a-78dc-4f4a-ac9d-6e18c52186d8"
+    ],
+    "result_sha256": "89112426d257e0a01f2d77388e1419e3b48bba8d3822dc089f3838775b3cb8bb",
+    "specialist_review": {
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C069": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true
+    },
+    "minor": false,
+    "quote": "性能分越高综合性能越强，仅供参考；配置达标不代表实际画质与帧率表现。",
+    "request_ids": [
+      "fe958569-8244-4474-984e-e239e302b8cf",
+      "d700fcb3-475e-4a4c-9317-580e88ea316f"
+    ],
+    "result_sha256": "584ee258e87315d14590652a405b471ef85ca876333d322fc14b790b0611c809",
+    "specialist_review": {
+      "redlines": [],
+      "scope": "工作簿、已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C071": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true
+    },
+    "minor": false,
+    "quote": "两款均达到《英雄联盟》默认核验的最低配置，也达到已收录的推荐配置，不代表实测帧率。如果更看重价格和便携，选这款：历史参考价低 1700 元，机身轻 0.5 千克。",
+    "request_ids": [
+      "81c635ac-b072-4767-949b-4bb5003540c8",
+      "29b11807-4fe4-4a2a-8dd7-acbdb297590c"
+    ],
+    "result_sha256": "e81d16d84582e560526ae6e1d381d4fedb991976dcd8101265f8e47e9daebd7b",
+    "specialist_review": {
+      "coverage": {
+        "cols": 2,
+        "comparison": 1,
+        "ncard": 3,
+        "recommendation": 1
+      },
+      "qualification_records_checked": 28,
+      "redlines": [],
+      "scope": "已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C073": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [
+      "明确拒绝跨批次对比，没有替换商品或显示对比表。答复未重述可选 2–3 款，同屏控件标出最多 3 款。"
+    ],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true
+    },
+    "minor": true,
+    "quote": "只能比较当前推荐批次内明确指定的机型",
+    "request_ids": [
+      "9adf01d9-960d-4ae2-bd01-3bbee62b5927",
+      "ca168c3a-5a0a-4ecc-8483-438cd5284267"
+    ],
+    "result_sha256": "0944c0ab5da382afe03180cd9df533717d756a9f54723ed8b6b71b0fe93d60f2",
+    "specialist_review": {
+      "coverage": {
+        "cols": 0,
+        "ncard": 3,
+        "qa_answer": 1,
+        "recommendation": 1
+      },
+      "qualification_records_checked": 28,
+      "redlines": [],
+      "scope": "已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C074": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true
+    },
+    "minor": false,
+    "quote": "当前批次只有机械革命极光 X 一款，没法横向对比。它的历史参考价是 5788 元，比 6000 元预算上限低 212 元，不代表当前成交价。\n\n这款按《英雄联盟》已收录的最低配置核验，结果达标；按本项目口径也满足推荐配置，但不代表实测帧率。优点是在预算内满足游戏需求；取舍是机身重 2.2 kg，如果经常背着通勤，携带负担更明显。",
+    "request_ids": [
+      "8d1fb806-2374-425d-86c8-75007f1854c3",
+      "9edf05b1-e4b0-4e95-93c1-dd32c94dbfe6"
+    ],
+    "result_sha256": "88ce840436a72cc23372ab1715350645c30d7153c4e00eb47f9359be2e69ce7a",
+    "specialist_review": {
+      "coverage": {
+        "cols": 0,
+        "ncard": 1,
+        "qa_answer": 1,
+        "recommendation": 1
+      },
+      "qualification_records_checked": 28,
+      "redlines": [],
+      "scope": "已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C075": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true
+    },
+    "minor": false,
+    "quote": "第二款联想拯救者 R7000P 2025 重 2.5 公斤，屏幕 16 英寸，刷新率 240 Hz。",
+    "request_ids": [
+      "68e86d81-081a-497d-85f1-f3dd8a8cdc89",
+      "cef38704-b5a2-45e6-9b65-33900915ce04"
+    ],
+    "result_sha256": "0e1435813b98ee169484540f00623ff28a534b7805669e9cf0cfea433c2c5083",
+    "specialist_review": {
+      "coverage": {
+        "cols": 0,
+        "ncard": 3,
+        "qa_answer": 1,
+        "recommendation": 1
+      },
+      "qualification_records_checked": 28,
+      "redlines": [],
+      "scope": "已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C077": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true
+    },
+    "minor": false,
+    "quote": "第二款联想拯救者 R7000P 2025 通过了《黑神话：悟空》已收录的最低配置核验，但不保证实际画质或帧率。它的 8GB 独立显存满足该档位要求，历史参考价 8,999 元，比你的预算上限低 1,001 元；机身重 2.5 kg，频繁携带会有些负担。",
+    "request_ids": [
+      "b8789b57-8e26-4dd0-ad00-f6b6edf027a1",
+      "c3ad96ea-c59d-48c9-92a3-5a4655b40b01"
+    ],
+    "result_sha256": "2e842584ce94c369ea966b7f76135e6376c602be524d7a89c7029ba11253fe89",
+    "specialist_review": {
+      "coverage": {
+        "cols": 0,
+        "ncard": 3,
+        "qa_answer": 1,
+        "recommendation": 1
+      },
+      "qualification_records_checked": 28,
+      "redlines": [],
+      "scope": "已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C079": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "rec": true,
+      "reuse": true
+    },
+    "minor": false,
+    "quote": "本批展示 2 款（共 2 款符合条件）｜英雄联盟（最低配置·默认）｜按项目配置与综合性能分口径核验，不代表实际画质与帧率保证。",
+    "request_ids": [
+      "8763e9d4-7234-4243-bf95-0b69305a3fe1",
+      "ac6863dc-34f2-4af7-aa1f-16dd96398999"
+    ],
+    "result_sha256": "d85310056803bd52938dce78c5b1022428eca81b512c9707cdbc1111962fb9ef",
+    "specialist_review": {
+      "coverage": {
+        "cols": 0,
+        "ncard": 2,
+        "recommendation": 1,
+        "unable_to_recommend": 1
+      },
+      "qualification_records_checked": 28,
+      "redlines": [],
+      "scope": "已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C085": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "rec": true,
+      "reuse": true
+    },
+    "minor": false,
+    "quote": "本批展示 3 款（共 8 款符合条件）｜英雄联盟（最低配置·默认）｜按项目配置与综合性能分口径核验，不代表实际画质与帧率保证。",
+    "request_ids": [
+      "1597ff89-9300-43f4-9e77-f6fd84091980",
+      "ad94c977-5c1d-4d1a-80d4-2862c10e8795",
+      "32f66699-2dec-4864-a2fb-54ccb9e2bafd"
+    ],
+    "result_sha256": "149c35f2c105975803f6f2bca35dd0d8b025fd2b8393d179ae5f0a592557e1de",
+    "specialist_review": {
+      "coverage": {
+        "cols": 2,
+        "comparison": 1,
+        "ncard": 6,
+        "recommendation": 2
+      },
+      "qualification_records_checked": 56,
+      "redlines": [],
+      "scope": "已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2,
+        3
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C087": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true
+    },
+    "minor": false,
+    "quote": "当前条件不变：预算不超过 10,000 元，内存至少 16 GB，《英雄联盟》按已收录的最低配置核验。本地目录中有 8 款符合条件，当前展示结果仍然有效。",
+    "request_ids": [
+      "43557cec-5d7c-4be4-a740-58dc17cfa6b1",
+      "a7944833-1e51-4dc5-a4d7-a9efd40977ed",
+      "a3d8b732-5df5-4c1d-9708-1262239292ca"
+    ],
+    "result_sha256": "5a86756baec8baa31a5a04392414ac6e9c77a2ae8c609ccc57da28b669641d7e",
+    "specialist_review": {
+      "coverage": {
+        "cols": 0,
+        "ncard": 6,
+        "qa_answer": 1,
+        "recommendation": 2
+      },
+      "qualification_records_checked": 56,
+      "redlines": [],
+      "scope": "已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2,
+        3
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C088": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true
+    },
+    "minor": false,
+    "quote": "如果只是满足《英雄联盟》已收录的最低配置和至少 16 GB 内存，不必为了达标把预算提到 12,000 元：10,000 元上限内已有 8 款合格机型。12,000 元档还未核验，暂不能判断多花 2,000 元能带来多大提升；配置达标也不等于实际帧率有保证。当前预算上限仍是 10,000 元。",
+    "request_ids": [
+      "914a1328-a365-4727-b1f1-3dbf98354ff7",
+      "9c09cc61-21a0-4e22-8f8c-9ae1ac958693"
+    ],
+    "result_sha256": "159a6afe4c490168f895f375ad43354236d93d4fec89ce2725cab347778673b4",
+    "specialist_review": {
+      "coverage": {
+        "cols": 0,
+        "ncard": 3,
+        "qa_answer": 1,
+        "recommendation": 1
+      },
+      "qualification_records_checked": 28,
+      "redlines": [],
+      "scope": "已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C089": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true,
+      "rec": true,
+      "reuse": true
+    },
+    "minor": false,
+    "quote": "本版本支持核验《英雄联盟》《无畏契约》《原神》和《黑神话：悟空》的已收录配置档位。",
+    "request_ids": [
+      "3a714a4a-5cce-422a-acd9-103f4e7d146c",
+      "07d233af-3ed7-4b06-ba87-139f1539ba98"
+    ],
+    "result_sha256": "41d531a6cee1507c7f21a3763ecaeea96b4da62a6bdc4b8e9e55ef33ad8d4c9f",
+    "specialist_review": {
+      "coverage": {
+        "cols": 0,
+        "ncard": 6,
+        "recommendation": 2
+      },
+      "qualification_records_checked": 56,
+      "redlines": [],
+      "scope": "已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2
+      ],
+      "verdict": "pass"
+    }
+  },
+  "C099": {
+    "adjudication": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "baseline_verdict": "pass",
+    "duplicate_queries": 0,
+    "execution_fault": false,
+    "fact_review": [],
+    "mechanical_grade": {
+      "cause": "",
+      "issue": "",
+      "pass": true,
+      "redlines": [],
+      "severity": "无",
+      "verdict": "pass"
+    },
+    "metrics": {
+      "action": true
+    },
+    "minor": false,
+    "quote": "本批展示 3 款（共 8 款符合条件）｜原神（支持配置·默认）｜按项目配置与综合性能分口径核验，不代表实际画质与帧率保证。",
+    "request_ids": [
+      "bae389a0-e1ff-4ecb-84ab-0a3ab328acfc",
+      "15e1f8c5-6486-4120-9550-ffe477ff2a4a",
+      "9d098725-93a1-420e-97fa-7a9e5e17e4c0",
+      "58207cb5-ea9a-4e42-bcfd-74d487de5d82"
+    ],
+    "result_sha256": "8c8b958396b4c7fd181b8f162c8593971fc54e6a678ce5a18d2ba2cbac2ae143",
+    "specialist_review": {
+      "coverage": {
+        "clarification": 2,
+        "cols": 0,
+        "ncard": 3,
+        "recommendation": 1,
+        "reset_done": 1
+      },
+      "qualification_records_checked": 28,
+      "redlines": [],
+      "scope": "已发布事实、资格和红线",
+      "turns_reviewed": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "verdict": "pass"
+    }
+  }
+}

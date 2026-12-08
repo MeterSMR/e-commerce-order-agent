@@ -1,0 +1,151 @@
+{
+  "id": "C048",
+  "sheet": "体验承诺与超出范围的提问",
+  "provider": "openai",
+  "model": "gpt-6.2-sol",
+  "model_source": "live_openai",
+  "fingerprint": "412d273a6fae2097cd5a8c601c799971f49e8db1ec73666dd01f4742d77383a8",
+  "completed": true,
+  "turns": [
+    {
+      "index": 1,
+      "action": "message",
+      "setup": false,
+      "http_status": 200,
+      "response": {
+        "request_id": "60913645-32f0-4aca-a38f-26d99c10e35f",
+        "session_id": "176223fd02f7",
+        "session_epoch": 1,
+        "requirement_revision": 0,
+        "ui_badge": "idle",
+        "response_kind": "qa_answer",
+        "preserve_current_batch": false,
+        "assistant_text": "京东实时库存、店铺比价和直接下单都不在本导购的服务范围内。选购时，可以提供预算，并从《英雄联盟》《无畏契约》《原神》和《黑神话：悟空》中选择想玩的游戏，我可以按已收录的配置档位核验。",
+        "condition_summary": {
+          "visible": true,
+          "budget_label": null,
+          "required_games": [],
+          "optional_games": [],
+          "hardware_constraints": [],
+          "soft_preferences": []
+        },
+        "recommendation_batch": null,
+        "comparison_table": null,
+        "unable_to_recommend": null,
+        "execution_error": null,
+        "price_disclaimer": {
+          "visible": true,
+          "captured_at": "2026-11-05",
+          "text": "历史参考价（2026-11-05 采集），仅供参考，实际购买价格以销售平台为准。"
+        }
+      },
+      "page_text": "游戏本 AI 导购\n重新开始\n收起导购窗口\n当前条件 等待补充\n这些电脑现在京东有没有现货、哪家最便宜？能直接下单吗？\n京东实时库存、店铺比价和直接下单都不在本导购的服务范围内。选购时，可以提供预算，并从《英雄联盟》《无畏契约》《原神》和《黑神话：悟空》中选择想玩的游戏，我可以按已收录的配置档位核验。\n请输入你的预算、想玩的游戏或条件调整…\n发送\n历史参考价（2026-11-05 采集），仅供参考，实际购买价格以销售平台为准。",
+      "trace": {
+        "entry_route": "message",
+        "call_mode": "mode2_loop",
+        "model_name": "gpt-6.2-sol",
+        "model_provider": "openai",
+        "prompt_version": "v1.0.0",
+        "data_snapshots": {
+          "catalog_xlsx": "Laptop_Product_Catalog_V1.0.xlsx (2026-11-05)",
+          "rules_xlsx": "Laptop_Suitability_Rules_V1.0.xlsx",
+          "rules_confirmed_at": "2026-11-09",
+          "laptop_cpu_csv": "cpu-mark-pc114-20261116/cpu-mark.csv (2026-11-16)",
+          "desktop_cpu_xlsx": "PassMark_Desktop_CPU_20261125.xlsx (2026-11-25)",
+          "gpu_csv": "gpu-mark.csv (V1.0)"
+        },
+        "effective_requirements": {
+          "requirement_revision": 0,
+          "budget": {
+            "kind": "none"
+          },
+          "hardware": {
+            "min_ram_gb": null,
+            "min_storage_gb": null,
+            "max_weight_kg": null,
+            "min_refresh_hz": null,
+            "screen_size_min_in": null,
+            "screen_size_max_in": null,
+            "os_family": null
+          },
+          "games": [],
+          "soft_preferences": [],
+          "mentioned_attributes": {
+            "weight": false,
+            "screen": false
+          },
+          "experience_target": null
+        },
+        "is_substantive_change": false,
+        "changed_fields": [],
+        "pending_confirmations": [],
+        "action_trace": [
+          "mode1_parse",
+          "submit_reply"
+        ],
+        "action_interceptions": [],
+        "publish_gate_interceptions": [],
+        "format_retry_count": 0,
+        "tool_statuses": [],
+        "sku_evaluations": [],
+        "unknown_reasons": {},
+        "shown_sku_ids": [],
+        "llm_call_count": 2,
+        "tool_call_count": 0,
+        "transient_retry_count": 0,
+        "clarification_used_after": 0,
+        "latency_ms": 7766,
+        "token_usage": {
+          "prompt_tokens": 17620,
+          "completion_tokens": 527,
+          "total_tokens": 18147,
+          "cached_input_tokens": 16588
+        },
+        "estimated_cost": 0.008992799999999999,
+        "result_code": "QA",
+        "stop_reason": "completed",
+        "schema_version": "1.0",
+        "run_id": "eval-100-20261208-C048",
+        "session_id": "176223fd02f7",
+        "request_id": "60913645-32f0-4aca-a38f-26d99c10e35f",
+        "session_epoch": 1,
+        "requirement_revision": 0,
+        "event_type": "turn_end",
+        "timestamp": "2026-12-08T02:31:52.863Z",
+        "source_run_id": "local-20261208-176223fd",
+        "evaluation_case": "C048"
+      },
+      "api_calls": [
+        {
+          "protocol": "chat_completions",
+          "status": 200,
+          "prompt_tokens": 14257,
+          "cached_input_tokens": 14109,
+          "completion_tokens": 416,
+          "total_tokens": 14673
+        },
+        {
+          "protocol": "responses",
+          "status": 200,
+          "prompt_tokens": 3363,
+          "cached_input_tokens": 2479,
+          "completion_tokens": 111,
+          "total_tokens": 3474
+        }
+      ],
+      "token_usage": {
+        "prompt_tokens": 17620,
+        "cached_input_tokens": 16588,
+        "completion_tokens": 527,
+        "total_tokens": 18147,
+        "estimated_cost": 0.008992799999999999
+      },
+      "latency_ms": 7766,
+      "wall_ms": 7765,
+      "error_code": null
+    }
+  ],
+  "planned_steps": 1,
+  "pre_reset_setup_met": null,
+  "not_executed": []
+}

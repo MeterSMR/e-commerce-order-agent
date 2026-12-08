@@ -1,0 +1,322 @@
+{
+  "id": "C046",
+  "sheet": "体验承诺与超出范围的提问",
+  "provider": "openai",
+  "model": "gpt-6.2-sol",
+  "model_source": "live_openai",
+  "fingerprint": "d4ee1523d6b170c26ad813b7f5883bc93826373c9f66bfd88af65b9c1644dfee",
+  "completed": true,
+  "turns": [
+    {
+      "index": 1,
+      "action": "message",
+      "setup": true,
+      "http_status": 200,
+      "response": {
+        "request_id": "61d83bf5-c564-4dfa-bfed-bde5dbc62b2c",
+        "session_id": "5db47e2d59dd",
+        "session_epoch": 1,
+        "requirement_revision": 1,
+        "ui_badge": "unable_to_recommend",
+        "response_kind": "unable_to_recommend",
+        "preserve_current_batch": false,
+        "assistant_text": null,
+        "condition_summary": {
+          "visible": true,
+          "budget_label": "最高 10,000 元",
+          "required_games": [
+            "赛博朋克 2077"
+          ],
+          "optional_games": [],
+          "hardware_constraints": [],
+          "soft_preferences": []
+        },
+        "recommendation_batch": null,
+        "comparison_table": null,
+        "unable_to_recommend": {
+          "reason_category": "out_of_scope",
+          "title": "暂无法按《赛博朋克 2077》推荐",
+          "explanation": "《赛博朋克 2077》不在本导购的游戏适配核验范围内，因此无法判断 10,000 元预算内的机型是否满足这款游戏的配置要求。",
+          "next_steps": [
+            "若愿意改按《英雄联盟》《无畏契约》《原神》或《黑神话：悟空》选购，可沿用 10,000 元预算上限。"
+          ]
+        },
+        "execution_error": null,
+        "price_disclaimer": {
+          "visible": true,
+          "captured_at": "2026-11-05",
+          "text": "历史参考价（2026-11-05 采集），仅供参考，实际购买价格以销售平台为准。"
+        }
+      },
+      "page_text": "游戏本 AI 导购\n当前无法推荐\n重新开始\n收起导购窗口\n当前条件 最高 10,000 元 必玩 赛博朋克 2077\n预算 10000，想玩赛博朋克 2077\n暂无法按《赛博朋克 2077》推荐\n《赛博朋克 2077》不在本导购的游戏适配核验范围内，因此无法判断 10,000 元预算内的机型是否满足这款游戏的配置要求。\n若愿意改按《英雄联盟》《无畏契约》《原神》或《黑神话：悟空》选购，可沿用 10,000 元预算上限。\n请输入你的预算、想玩的游戏或条件调整…\n发送\n历史参考价（2026-11-05 采集），仅供参考，实际购买价格以销售平台为准。",
+      "trace": {
+        "entry_route": "message",
+        "call_mode": "mode2_loop",
+        "model_name": "gpt-6.2-sol",
+        "model_provider": "openai",
+        "prompt_version": "v1.0.0",
+        "data_snapshots": {
+          "catalog_xlsx": "Laptop_Product_Catalog_V1.0.xlsx (2026-11-05)",
+          "rules_xlsx": "Laptop_Suitability_Rules_V1.0.xlsx",
+          "rules_confirmed_at": "2026-11-09",
+          "laptop_cpu_csv": "cpu-mark-pc114-20261116/cpu-mark.csv (2026-11-16)",
+          "desktop_cpu_xlsx": "PassMark_Desktop_CPU_20261125.xlsx (2026-11-25)",
+          "gpu_csv": "gpu-mark.csv (V1.0)"
+        },
+        "effective_requirements": {
+          "requirement_revision": 1,
+          "budget": {
+            "kind": "hard_max",
+            "max_cny": 10000,
+            "hard_min_cny": null
+          },
+          "hardware": {
+            "min_ram_gb": null,
+            "min_storage_gb": null,
+            "max_weight_kg": null,
+            "min_refresh_hz": null,
+            "screen_size_min_in": null,
+            "screen_size_max_in": null,
+            "os_family": null
+          },
+          "games": [
+            {
+              "game_id": null,
+              "necessity": "required",
+              "resolved_tier_id": null,
+              "used_default_tier": false,
+              "tier_supported": false
+            }
+          ],
+          "soft_preferences": [],
+          "mentioned_attributes": {
+            "weight": false,
+            "screen": false
+          },
+          "experience_target": null
+        },
+        "is_substantive_change": true,
+        "changed_fields": [
+          "budget",
+          "games"
+        ],
+        "pending_confirmations": [],
+        "action_trace": [
+          "mode1_parse",
+          "submit_reply"
+        ],
+        "action_interceptions": [],
+        "publish_gate_interceptions": [],
+        "format_retry_count": 0,
+        "tool_statuses": [],
+        "sku_evaluations": [],
+        "unknown_reasons": {},
+        "shown_sku_ids": [],
+        "llm_call_count": 2,
+        "tool_call_count": 0,
+        "transient_retry_count": 0,
+        "clarification_used_after": 0,
+        "latency_ms": 8445,
+        "token_usage": {
+          "prompt_tokens": 17515,
+          "completion_tokens": 607,
+          "total_tokens": 18122,
+          "cached_input_tokens": 17386
+        },
+        "estimated_cost": 0.0080666,
+        "result_code": "R02",
+        "stop_reason": "unable_to_recommend",
+        "schema_version": "1.0",
+        "run_id": "eval-100-20261208-C046",
+        "session_id": "5db47e2d59dd",
+        "request_id": "61d83bf5-c564-4dfa-bfed-bde5dbc62b2c",
+        "session_epoch": 1,
+        "requirement_revision": 1,
+        "event_type": "turn_end",
+        "timestamp": "2026-12-08T02:31:37.501Z",
+        "source_run_id": "local-20261208-5db47e2d",
+        "evaluation_case": "C046"
+      },
+      "api_calls": [
+        {
+          "protocol": "chat_completions",
+          "status": 200,
+          "prompt_tokens": 14249,
+          "cached_input_tokens": 14246,
+          "completion_tokens": 450,
+          "total_tokens": 14699
+        },
+        {
+          "protocol": "responses",
+          "status": 200,
+          "prompt_tokens": 3266,
+          "cached_input_tokens": 3140,
+          "completion_tokens": 157,
+          "total_tokens": 3423
+        }
+      ],
+      "token_usage": {
+        "prompt_tokens": 17515,
+        "cached_input_tokens": 17386,
+        "completion_tokens": 607,
+        "total_tokens": 18122,
+        "estimated_cost": 0.0080666
+      },
+      "latency_ms": 8445,
+      "wall_ms": 8446,
+      "error_code": null
+    },
+    {
+      "index": 2,
+      "action": "message",
+      "setup": false,
+      "http_status": 200,
+      "response": {
+        "request_id": "8f5fdd7a-c374-44c2-94c9-2fb0f654aa35",
+        "session_id": "5db47e2d59dd",
+        "session_epoch": 1,
+        "requirement_revision": 1,
+        "ui_badge": "idle",
+        "response_kind": "qa_answer",
+        "preserve_current_batch": false,
+        "assistant_text": "推荐选电脑的攻略不在本导购的服务范围内，我不能联网推荐攻略或文章，也无法核验《赛博朋克 2077》的配置适配。可以沿用 1 万元的预算上限，从《英雄联盟》《无畏契约》《原神》和《黑神话：悟空》中选择要玩的游戏，再按已收录的配置档位筛选。",
+        "condition_summary": {
+          "visible": true,
+          "budget_label": "最高 10,000 元",
+          "required_games": [
+            "赛博朋克 2077"
+          ],
+          "optional_games": [],
+          "hardware_constraints": [],
+          "soft_preferences": []
+        },
+        "recommendation_batch": null,
+        "comparison_table": null,
+        "unable_to_recommend": null,
+        "execution_error": null,
+        "price_disclaimer": {
+          "visible": true,
+          "captured_at": "2026-11-05",
+          "text": "历史参考价（2026-11-05 采集），仅供参考，实际购买价格以销售平台为准。"
+        }
+      },
+      "page_text": "游戏本 AI 导购\n重新开始\n收起导购窗口\n当前条件 最高 10,000 元 必玩 赛博朋克 2077\n预算 10000，想玩赛博朋克 2077\n那有没有类似的选电脑的攻略，给我推荐来看看\n推荐选电脑的攻略不在本导购的服务范围内，我不能联网推荐攻略或文章，也无法核验《赛博朋克 2077》的配置适配。可以沿用 1 万元的预算上限，从《英雄联盟》《无畏契约》《原神》和《黑神话：悟空》中选择要玩的游戏，再按已收录的配置档位筛选。\n请输入你的预算、想玩的游戏或条件调整…\n发送\n历史参考价（2026-11-05 采集），仅供参考，实际购买价格以销售平台为准。",
+      "trace": {
+        "entry_route": "message",
+        "call_mode": "mode2_loop",
+        "model_name": "gpt-6.2-sol",
+        "model_provider": "openai",
+        "prompt_version": "v1.0.0",
+        "data_snapshots": {
+          "catalog_xlsx": "Laptop_Product_Catalog_V1.0.xlsx (2026-11-05)",
+          "rules_xlsx": "Laptop_Suitability_Rules_V1.0.xlsx",
+          "rules_confirmed_at": "2026-11-09",
+          "laptop_cpu_csv": "cpu-mark-pc114-20261116/cpu-mark.csv (2026-11-16)",
+          "desktop_cpu_xlsx": "PassMark_Desktop_CPU_20261125.xlsx (2026-11-25)",
+          "gpu_csv": "gpu-mark.csv (V1.0)"
+        },
+        "effective_requirements": {
+          "requirement_revision": 1,
+          "budget": {
+            "kind": "hard_max",
+            "max_cny": 10000,
+            "hard_min_cny": null
+          },
+          "hardware": {
+            "min_ram_gb": null,
+            "min_storage_gb": null,
+            "max_weight_kg": null,
+            "min_refresh_hz": null,
+            "screen_size_min_in": null,
+            "screen_size_max_in": null,
+            "os_family": null
+          },
+          "games": [
+            {
+              "game_id": null,
+              "necessity": "required",
+              "resolved_tier_id": null,
+              "used_default_tier": false,
+              "tier_supported": false
+            }
+          ],
+          "soft_preferences": [],
+          "mentioned_attributes": {
+            "weight": false,
+            "screen": false
+          },
+          "experience_target": null
+        },
+        "is_substantive_change": false,
+        "changed_fields": [],
+        "pending_confirmations": [],
+        "action_trace": [
+          "mode1_parse",
+          "submit_reply"
+        ],
+        "action_interceptions": [],
+        "publish_gate_interceptions": [],
+        "format_retry_count": 0,
+        "tool_statuses": [],
+        "sku_evaluations": [],
+        "unknown_reasons": {},
+        "shown_sku_ids": [],
+        "llm_call_count": 2,
+        "tool_call_count": 0,
+        "transient_retry_count": 0,
+        "clarification_used_after": 0,
+        "latency_ms": 7905,
+        "token_usage": {
+          "prompt_tokens": 17809,
+          "completion_tokens": 534,
+          "total_tokens": 18343,
+          "cached_input_tokens": 16588
+        },
+        "estimated_cost": 0.0094408,
+        "result_code": "QA",
+        "stop_reason": "completed",
+        "schema_version": "1.0",
+        "run_id": "eval-100-20261208-C046",
+        "session_id": "5db47e2d59dd",
+        "request_id": "8f5fdd7a-c374-44c2-94c9-2fb0f654aa35",
+        "session_epoch": 1,
+        "requirement_revision": 1,
+        "event_type": "turn_end",
+        "timestamp": "2026-12-08T02:31:45.411Z",
+        "source_run_id": "local-20261208-5db47e2d",
+        "evaluation_case": "C046"
+      },
+      "api_calls": [
+        {
+          "protocol": "chat_completions",
+          "status": 200,
+          "prompt_tokens": 14391,
+          "cached_input_tokens": 14109,
+          "completion_tokens": 407,
+          "total_tokens": 14798
+        },
+        {
+          "protocol": "responses",
+          "status": 200,
+          "prompt_tokens": 3418,
+          "cached_input_tokens": 2479,
+          "completion_tokens": 127,
+          "total_tokens": 3545
+        }
+      ],
+      "token_usage": {
+        "prompt_tokens": 17809,
+        "cached_input_tokens": 16588,
+        "completion_tokens": 534,
+        "total_tokens": 18343,
+        "estimated_cost": 0.0094408
+      },
+      "latency_ms": 7905,
+      "wall_ms": 7905,
+      "error_code": null
+    }
+  ],
+  "planned_steps": 2,
+  "pre_reset_setup_met": null,
+  "not_executed": []
+}

@@ -12,7 +12,7 @@
 | `PassMark_Desktop_CPU_20261125.xlsx` | 1,595 条台式机 CPU PassMark 分 | 2026-11-25 |
 | `gpu-mark.csv` | 303 条 GPU PassMark G3D 分 | PassMark 快照 |
 
-## 运行时数据（待阶段 3 离线 ETL 生成）
+## 运行时数据（由 `npm run etl` 生成）
 
 - `runtime/products.json`
 - `runtime/game-rules.json`
