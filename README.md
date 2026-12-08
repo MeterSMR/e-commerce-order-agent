@@ -2,7 +2,7 @@
 
 面向消费电子电商购买前选购决策，帮助用户通过自然语言表达需求，在已接入的商品目录与用途适配依据范围内，获得可信候选并理解不同方案的取舍。
 
-> V1.0 MVP 已实现本地目录导购、三模式 Agent、桌面侧边浮窗与自动化测试。工程文档保留原评审状态。独立的 Playwright 套件已在官方模型上完成三遍验收。
+> V1.0 MVP 已实现本地目录导购、三模式 Agent、桌面侧边浮窗与自动化测试，已于 `2026-12-08` 通过 OpenAI `gpt-6.2-sol`（`low`）全量 160 次真实模型验收（基础 `99/100`、核心 `30/30 × 3`、五条红线全 `0`）及 PM 人工文案评审（`12/12`），核心文档已验收定稿。
 
 ## 产品目标与核心能力
 
@@ -26,14 +26,14 @@
 
 | 文档 | 核心问题 | 重点 |
 | --- | --- | --- |
-| [01 Project Brief](docs/01_Project_Brief.md) | Why：为什么做？ | 产品价值、Agent 必要性、MVP 目标（产品定义待评审） |
-| **[02 PRD](docs/02_PRD.md)** | **What：产品应该做什么？** | **4 款游戏范围、功能规则、侧边浮窗交互与验收标准（修订评审中）** |
-| [03 Agent Harness](docs/03_Agent_Harness.md) | How：Agent 如何实现？ | 交互分流、3 种调用模式、状态管理、发布四道检查与 System Prompt（修订评审中） |
-| [04 Data & Tools](docs/04_Data_Tools.md) | With What：依赖什么？ | 5 份只读源数据、2 份运行时 JSON、2 个只读工具与确定性规则（初稿待评审） |
-| [05 Evaluation（PM 用）](docs/05_Evaluation.md) | How Well：产品效果达标吗？ | 结果分母规则、五个评测维度与门槛、五条一票否决红线（B01–B05）、两档跑法与 PM 12 项文案评审（初稿待评审） |
-| [05b Dev Verification（研发用）](docs/05b_Dev_Verification.md) | Verify：研发如何自检提测？ | 5 步前置检查、L1 规则单测（U01–U12）、L2 机制测试（H01–H12）、运行日志字段与复测规则（初稿待评审） |
+| [01 Project Brief](docs/01_Project_Brief.md) | Why：为什么做？ | 产品价值、Agent 必要性、MVP 目标（已验收定稿） |
+| **[02 PRD](docs/02_PRD.md)** | **What：产品应该做什么？** | **4 款游戏范围、功能规则、侧边浮窗交互与验收标准（已验收定稿）** |
+| [03 Agent Harness](docs/03_Agent_Harness.md) | How：Agent 如何实现？ | 交互分流、3 种调用模式、状态管理、发布四道检查与 System Prompt（已验收定稿） |
+| [04 Data & Tools](docs/04_Data_Tools.md) | With What：依赖什么？ | 5 份只读源数据、2 份运行时 JSON、2 个只读工具与确定性规则（已验收定稿） |
+| [05 Evaluation（PM 用）](docs/05_Evaluation.md) | How Well：产品效果达标吗？ | 结果分母规则、五个评测维度与门槛、五条一票否决红线（B01–B05）、两档跑法与 PM 12 项文案评审（已验收定稿） |
+| [05b Dev Verification（研发用）](docs/05b_Dev_Verification.md) | Verify：研发如何自检提测？ | 5 步前置检查、L1 规则单测（U01–U12）、L2 机制测试（H01–H12）、运行日志字段与复测规则（已验收定稿） |
 | [05c 100 条评测用例表（Excel）](docs/05c_Eval_Cases_100_V1.0.xlsx) | Cases：具体测哪些用户场景？ | 基于本地 28 款商品与 4 款游戏核验的 100 条结构化产品评测用例（6 个工作表，C001–C100，含 30 条核心用例） |
-| **[07 Spec](docs/07_Spec.md)** | **Build：如何直接敲代码？** | **依赖与目录、TS 接口、API 契约、OpenAI Schema、920px 浮窗规格、M1–M5 任务与 Codex 红线（初稿待评审）** |
+| **[07 Spec](docs/07_Spec.md)** | **Build：如何直接敲代码？** | **依赖与目录、TS 接口、API 契约、OpenAI Schema、920px 浮窗规格、M1–M5 任务与 Codex 红线（已验收定稿）** |
 
 ## 目录导航
 

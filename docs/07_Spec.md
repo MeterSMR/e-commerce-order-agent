@@ -7,8 +7,8 @@
 | 项目名称 | 笔记本电脑 AI 导购 Agent |
 | 产品版本 | V1.0 MVP |
 | 文档版本 | v1.0 |
-| 文档状态 | 初稿待评审 |
-| 对齐上游 | `02_PRD.md`（v1.0）、`03_Agent_Harness.md`（v0.7）、`04_Data_Tools.md`（V1.0）、`05_Evaluation.md` / `05b_Dev_Verification.md` / `05c_Eval_Cases_100_V1.0.xlsx`（V1.0 初稿）、`06_Development_Plan.md` |
+| 文档状态 | 已验收定稿（2026-12-08） |
+| 对齐上游 | `02_PRD.md`（v1.0）、`03_Agent_Harness.md`（v0.7）、`04_Data_Tools.md`（V1.0）、`05_Evaluation.md` / `05b_Dev_Verification.md` / `05c_Eval_Cases_100_V1.0.xlsx`（V1.0 已验收定稿）、`06_Development_Plan.md` |
 | 目标读者 | 全栈 / Agent 研发（含 Codex 等编码代理）与 QA，用于直接对照编码实现 |
 
 ### 已拍板基线（本文直接按此落地）
@@ -1829,7 +1829,7 @@ export interface TurnEndPayload {
 ### 7.2 实现阶段待核验项
 
 1. **`gpt-6.2-sol` 实际端点协议**：本文默认 `chat.completions.create`（`OPENAI_API_PROTOCOL=chat_completions`）并在 `src/lib/openai.ts` 预留 `responses` 适配分支；进入 M5 真实模型联调拿到真实 Key 后第一时间核验目标端点对 `strict: true` Structured Outputs 与 `parallel_tool_calls` 的兼容表现。
-2. **上游文档状态保持**：`docs/05_Evaluation.md` 与 `docs/05b_Dev_Verification.md`（V1.0 初稿待评审）的 Trace 必记字段、验收红线 `B01–B05` 与 `U01–U12` / `05c_Eval_Cases_100_V1.0.xlsx`（`C001–C100`）已与本文对齐，但不修改其“初稿待评审”状态；单任务费用上限待首次全量实测后锁定。
+2. **上游文档状态**：`docs/05_Evaluation.md` 与 `docs/05b_Dev_Verification.md` 的 Trace 必记字段、验收红线 `B01–B05` 与 `U01–U12` / `05c_Eval_Cases_100_V1.0.xlsx`（`C001–C100`）已与本文对齐，并于 `2026-12-08` 随 V1.0 验收通过（单任务平均估算 `$0.0179–$0.0186`）经产品经理确认统一转为“已验收定稿”。
 
 ---
 
