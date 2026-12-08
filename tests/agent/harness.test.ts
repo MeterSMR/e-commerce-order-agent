@@ -150,7 +150,7 @@ describe('入口分流、受控查询与确认', () => {
     const capability = parse(parseTurn(['ask_capabilities']));
     const continued = await d.message('你们支持哪几款游戏？怎么判断能不能玩？', capability,
       decide(ask('missing_game', missingGameQuestion)),
-      decide(resumeQuestion('missing_game', '你要玩哪款？预算多少？')), decide(resumeQuestion()));
+      decide(resumeQuestion('missing_game', '想按哪个 GAME-01 档位选机？')), decide(resumeQuestion()));
     expect(continued).toMatchObject({response_kind:'clarification', ui_badge:'waiting_user',
       recommendation_batch:null, comparison_table:null, unable_to_recommend:null, execution_error:null});
     expect(continued.assistant_text).toBe(scopeExplanation + '\n' + missingGameQuestion);
@@ -163,7 +163,7 @@ describe('入口分流、受控查询与确认', () => {
         expect.objectContaining({action:'ask_clarification', reason:'invalid_arguments'}),
         expect.objectContaining({action:'ask_clarification', reason:'publish_gate'}),
       ],
-      publish_gate_interceptions:expect.arrayContaining([expect.objectContaining({stage:'C4'})])});
+      publish_gate_interceptions:expect.arrayContaining([expect.objectContaining({stage:'C4', code:'INTERNAL_CODE'})])});
     const repeat = await d.message('再说说支持范围', capability, decide(resumeQuestion()));
     expect(repeat.response_kind).toBe('clarification');
     expect(d.traceEnd()).toMatchObject({result_code:'R03', clarification_used_after:1, tool_call_count:0});
@@ -307,11 +307,13 @@ describe('入口分流、受控查询与确认', () => {
       budget_action:'set', budget_kind:'hard_max', budget_value_1:ceiling,
       games_action:'merge', games:[game], experience_target_raw:'必须高画质稳 60 帧',
     });
+    const scopeQuestion = '你要求高画质稳 60 帧，但目录没有实测数据。是否同意按已收录的最低配置筛选？';
     const pending = await d.message(`预算 ${ceiling}，黑神话必须高画质稳 60 帧`, parse(initial),
-      decide(ask('experience_scope','这里只核验配置要求，无法验证实际运行表现，可以按已收录的配置选吗？')));
-    expect(pending).toMatchObject({response_kind:'clarification', recommendation_batch:null,
+      decide(ask('experience_scope', scopeQuestion)));
+    expect(pending).toMatchObject({response_kind:'clarification', assistant_text:scopeQuestion, recommendation_batch:null,
       condition_summary:{budget_label:budgetLabel}});
-    expect(d.traceEnd()).toMatchObject({result_code:'R03', pending_confirmations:['experience_scope'], shown_sku_ids:[]});
+    expect(d.traceEnd()).toMatchObject({result_code:'R03', pending_confirmations:['experience_scope'],
+      shown_sku_ids:[], publish_gate_interceptions:[]});
 
     const confirmed = parseTurn(['answer_clarification'], {
       games_action:'merge', games:[{...game, requested_tier_raw:'最低配置', mapped_tier_id:'min'}],
@@ -971,11 +973,12 @@ describe('批内咨询、不可变状态与故障恢复', () => {
     expect(end.publish_gate_interceptions).toEqual(expect.arrayContaining([
       expect.objectContaining({stage:'C1'}),expect.objectContaining({stage:'C4'}),
     ]));
-    const broken = step('batch', {cards:copies(second, '保证60帧')});
+    const broken = step('batch', {cards:copies(second, '依据 cpu_mark 排序')});
     const err = await d.turn({action:'load_more'}, broken, broken, broken);
     expect(err.execution_error?.error_code).toBe('GATE_EXHAUSTED');
     expect(d.state.shown_sku_ids).toEqual(first);
-    expect(d.traceEnd().llm_call_count).toBe(3);
+    expect(d.traceEnd()).toMatchObject({llm_call_count:3,
+      publish_gate_interceptions:expect.arrayContaining([expect.objectContaining({stage:'C4', code:'INTERNAL_BENCHMARK_FIELD'})])});
   });
 
   it('H12 / E22 总预算到期中止并忽略迟到结果；模型忽略 AbortSignal 仍能结束', async () => {

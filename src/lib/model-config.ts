@@ -17,10 +17,10 @@ const openAISettings = z.object({
 // Shared by the Node server and the Node-side test runners. Never import in a client component.
 export function getModelConfig(): ModelConfig {
   const env = process.env;
-  const provider = env.MODEL_PROVIDER ?? 'ark';
+  const provider = env.MODEL_PROVIDER ?? 'openai';
   if (provider === 'ark') {
     return {
-      provider, model: 'deepseek-v4-1-flash-economy-261017',
+      provider, model: 'kimi-k3-1-pro-261024',
       apiKey: env.ARK_API_KEY?.trim() ?? '',
       baseURL: 'https://ark.cn-beijing.volces.com/api/v3', protocol: 'responses',
     };

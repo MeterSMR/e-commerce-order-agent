@@ -19,6 +19,7 @@ export const ParsedTurnSchema = z.object({
     'reset_task', 'ask_capabilities', 'off_topic',
   ])).min(1).describe(
     '按用户本轮请求的实际任务识别意图。ask_capabilities 仅用于询问本导购本身的支持游戏、配置核验方式、价格或数据口径、服务边界。'
+    + '用户正在回答上一轮的澄清时，即使语气带质疑，同意或拒绝已提议的核验范围都属于 answer_clarification；仅询问为什么、没有表态时才按实际问题归类。'
     + '基于本地 28 款商品目录或 4 款游戏依据的具体选购、比较、追问和来源查询沿用各自的意图。'
     + '其余需要通用常识或联网信息的泛咨询一律归入 off_topic，包括索要外部攻略或推荐文章、硬件架构与技术原理科普、泛选机教程、实时比价下单、售后保修及旅游闲聊。'
     + '例如“你能联网吗”是询问服务边界，“有没有攻略推荐来看看”是索要外部内容，仅填 off_topic。混有实质选购需求时同时保留对应选购意图。',
@@ -26,10 +27,10 @@ export const ParsedTurnSchema = z.object({
   secondary_questions: z.array(z.string()),
   is_synonym_rephrase: z.boolean(),
   is_hypothetical_only: z.boolean(),
-  user_refused_clarification: z.boolean().describe('用户明确拒绝补充必要信息、拒绝已提出的降档或坚持无法核验的体验目标时填 true。随便、你定、都行等模糊回答不等于明确拒绝。'),
+  user_refused_clarification: z.boolean().describe('仅当导购已就仍待确认的事项提问，且用户明确拒答、拒绝所提方案或坚持原要求时填 true。首次陈述硬性要求、只问原因或含糊回答均填 false。'),
   confirmations: z.object({
-    accept_over_target_budget: z.boolean().nullable().describe('用户明确同意超目标预算填 true，明确拒绝填 false，未回答填 null。'),
-    accept_verifiable_experience_scope: z.boolean().nullable().describe('同意只按已收录配置核验填 true，坚持必须保证画质帧率填 false，未回答填 null。'),
+    accept_over_target_budget: z.boolean().nullable().describe('明确同意超目标预算填 true；仅当用户明确拒绝导购已提出的超目标预算方案时填 false。首次陈述预算或未表态填 null。'),
+    accept_verifiable_experience_scope: z.boolean().nullable().describe('明确同意只按已收录配置核验填 true；仅当用户拒绝导购已提出的这一方案、仍坚持原体验目标时填 false。首次陈述画质帧率要求或未表态填 null。'),
     accept_fallback_tier_game_ids: z.array(gameId),
   }).strict(),
   requirement_patch: z.object({

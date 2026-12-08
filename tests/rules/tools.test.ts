@@ -2,12 +2,25 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as data from "@/lib/data-loader";
 import { queryProducts } from "@/tools/query-products";
 import { queryGameRules } from "@/tools/query-game-rules";
+import { availableGameTiers } from "@/agent/requirement-reducer";
 
 const revision = { requirement_revision: 2 };
 const catalog = { ...revision, mode: "catalog_all" };
 afterEach(() => vi.restoreAllMocks());
 
 describe("只读工具返回契约", () => {
+  it("决策上下文的游戏名和档名与四款游戏的运行时目录逐项一致，只投影名称", () => {
+    const games = data.loadGameRules().games;
+    expect(games).toHaveLength(4);
+    for (const game of games) {
+      // The catalog appends usage notes or an announcement version in brackets to some tier names.
+      const tierNames = game.tiers.map(tier => tier.tier_name.replace(/（[^（）]*）$/u, ""));
+      expect(availableGameTiers([], game.game_id)).toStrictEqual([{
+        game_id: game.game_id, game_name: game.game_name, available_tiers: tierNames,
+      }]);
+    }
+  });
+
   it("读取全量目录、102 条来源和原始缺失值，隔离调用方的修改", async () => {
     const res = await queryProducts(catalog);
     expect(res.status).toBe("ok");

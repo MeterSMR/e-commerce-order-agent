@@ -21,6 +21,17 @@ const scopes: Record<SupportedGameId, {name: string; tiers: GameTierId[]; aliase
   'GAME-04': {name: '黑神话：悟空', tiers: ['min'], aliases: ['黑神话：悟空', '黑神话悟空', '黑神话', 'black myth: wukong', '悟空', '黑猴']},
 };
 const tierNames: Record<GameTierId, string> = {min: '最低配置', support: '支持配置', rec: '推荐配置', high: '高等配置'};
+
+function tierScope(game_id: SupportedGameId) {
+  const { name, tiers } = scopes[game_id];
+  return { game_id, game_name: name, available_tiers: tiers.map(tier => tierNames[tier]) };
+}
+
+export function availableGameTiers(games: GameRequirement[], followupGameId: SupportedGameId | null = null) {
+  const ids = new Set([...games.map(game => game.game_id), followupGameId]);
+  return [...ids].filter(id => id !== null).map(tierScope);
+}
+
 const normalizeName = (name: string) => name.normalize('NFKC').trim().toLowerCase();
 const gameKey = (game: GameRequirement) => game.game_id ?? normalizeName(game.raw_game_name);
 
@@ -58,17 +69,20 @@ function gameId(patch: Patch['games'][number]) {
   return scopes[proposed].aliases.some(alias => corroboratesTitle(name, compactTitle(alias))) ? proposed : null;
 }
 
+// A known requested tier is authoritative even if a parser proposes a lower one.
+export function identifyRequestedTier(requested: string | null, mapped: GameTierId | null) {
+  if (!requested) return mapped;
+  if (/官方未收录|最高|极致|超高/.test(requested)) return null;
+  if (/推荐|recommended/i.test(requested)) return 'rec';
+  if (/最低|minimum/i.test(requested)) return 'min';
+  if (/支持配置/.test(requested)) return 'support';
+  if (/高等配置/.test(requested)) return 'high';
+  return mapped;
+}
+
 function resolveTier(game: GameRequirement, requested: string | null, mapped: GameTierId | null): GameRequirement {
   const scope = game.game_id && scopes[game.game_id];
-  // A known requested tier is authoritative even if a parser proposes a lower one.
-  let namedTier = mapped;
-  if (requested) {
-    if (/官方未收录|最高|极致|超高/.test(requested)) namedTier = null;
-    else if (/推荐|recommended/i.test(requested)) namedTier = 'rec';
-    else if (/最低|minimum/i.test(requested)) namedTier = 'min';
-    else if (/支持配置/.test(requested)) namedTier = 'support';
-    else if (/高等配置/.test(requested)) namedTier = 'high';
-  }
+  const namedTier = identifyRequestedTier(requested, mapped);
   const usedDefault = !requested || (game.game_id === 'GAME-03' && namedTier === 'min');
   const tier = usedDefault ? scope?.tiers[0] : namedTier;
   const supported = Boolean(scope && tier && scope.tiers.includes(tier));
@@ -199,13 +213,15 @@ function collectGaps(req: EffectiveRequirements, conflict: string | null) {
   for (const game of req.games) {
     if (game.necessity === 'ambiguous') add('game_necessity_ambiguity', `请确认${game.raw_game_name}是否必玩。`, ':' + gameKey(game), {game_name: game.raw_game_name});
     if (game.necessity === 'required' && game.game_id && !game.tier_supported) {
-      const scope = scopes[game.game_id];
-      const available = scope.tiers.map(t => tierNames[t]);
-      add('unsupported_tier', `${scope.name}未收录该档位，目前可核验${available.join('、')}。`, ':' + game.game_id,
-        {game_name: scope.name, requested_tier: game.requested_tier_raw ?? '', available_tiers: available});
+      const { game_name, available_tiers } = tierScope(game.game_id);
+      add('unsupported_tier', `${game_name}未收录该档位，目前可核验${available_tiers.join('、')}。`, ':' + game.game_id,
+        {game_name, requested_tier: game.requested_tier_raw ?? '', available_tiers});
     }
   }
-  if (req.experience_target && !req.experience_target.accepted_verifiable_scope) add('experience_scope', '需要确认是否接受仅按配置门槛核验。');
+  if (req.experience_target && !req.experience_target.accepted_verifiable_scope) {
+    const available = availableGameTiers(req.games).map(scope => `《${scope.game_name}》仅收录${scope.available_tiers.join('、')}。`);
+    add('experience_scope', `需要确认是否接受仅按配置门槛核验。${available.join('')}`);
+  }
   if (conflict) add('requirement_conflict', conflict, '', {conflict_detail: conflict});
   return gaps;
 }

@@ -65,10 +65,10 @@ cp -n .env.example .env.local
 
 | `MODEL_PROVIDER` | 模型 | 服务端密钥 | 接口 |
 | --- | --- | --- | --- |
-| `ark`（默认） | `deepseek-v4-1-flash-economy-261017` | `ARK_API_KEY` | 北京方舟 `https://ark.cn-beijing.volces.com/api/v3`，使用 Responses |
-| `openai` | `OPENAI_MODEL`，默认 `gpt-6.2-sol` | `OPENAI_API_KEY` | OpenAI 官方端点，或已有的 `OPENAI_BASE_URL` |
+| `openai`（默认） | `OPENAI_MODEL`，默认 `gpt-6.2-sol`，推理强度为 `low` | `OPENAI_API_KEY` | OpenAI 官方端点或 `OPENAI_BASE_URL` 指定的兼容网关 |
+| `ark` | `kimi-k3-1-pro-261024`，推理强度为 `low` | `ARK_API_KEY` | 北京方舟 `https://ark.cn-beijing.volces.com/api/v3`，使用 Responses |
 
-要切回 OpenAI，只需把 `MODEL_PROVIDER=ark` 改成 `MODEL_PROVIDER=openai` 并重启。OpenAI 模式沿用 `OPENAI_API_PROTOCOL`（默认 `chat_completions`，可选 `responses`）。官方 `gpt-6.2-sol` 的行动决策使用 Responses，以支持函数工具；自定义 OpenAI 网关的所有模式均使用所选协议。
+切换到方舟时设置 `MODEL_PROVIDER=ark` 并重启，切回 OpenAI 时设为 `openai`。OpenAI 模式沿用 `OPENAI_API_PROTOCOL`（默认 `chat_completions`，可选 `responses`）。官方 `gpt-6.2-sol` 的行动决策使用 Responses 调用工具。使用自定义 OpenAI 网关时，所有模式均使用所选协议。
 
 ```bash
 npm run dev

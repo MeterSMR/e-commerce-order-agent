@@ -57,10 +57,10 @@ it('T-L1-10 U11 C2 rejects missing or duplicate copies and changed program facts
   rejected(input, 'C2', 'FACT_MISMATCH');
 });
 
-it('T-L1-10 U12 C3 checks single-card scores and price notices', () => {
+it('T-L1-10 U12 C3 checks the batch notice and price disclosure', () => {
   const input = proposal();
-  input.response.recommendation_batch!.cards[0]!.limitations = ['性能分很高'];
-  rejected(input, 'C3', 'CARD_SCORE');
+  input.response.recommendation_batch!.batch_header_summary = '共 8 款符合条件';
+  rejected(input, 'C3', 'MISSING_BATCH_NOTICE');
   input.response.price_disclaimer.visible = false;
   rejected(input, 'C3', 'MISSING_PRICE_DISCLAIMER');
 });
@@ -88,71 +88,38 @@ it.each([false, true])('C3 uses the catalog capture date for the footer (product
 it.each([
   ['PASS', 'INTERNAL_CODE'], ['UNKNOWN', 'INTERNAL_CODE'], ['R02', 'INTERNAL_CODE'], ['R01', 'INTERNAL_CODE'],
   ['ZOL-2137392', 'INTERNAL_CODE'], ['cpu_mark', 'INTERNAL_BENCHMARK_FIELD'],
-  ['https://example.org', 'UNREQUESTED_URL'], ['实时价', 'PROHIBITED_MARKETING_OR_FPS'],
-  ['稳 60 帧', 'PROHIBITED_MARKETING_OR_FPS'], ['保证60帧', 'PROHIBITED_MARKETING_OR_FPS'],
-  ['全市场最优', 'PROHIBITED_MARKETING_OR_FPS'], ['Apple A18 Pro (MacBook Neo)', 'BACKEND_MAPPING_NAME_LEAK'],
-  ['OPENAI_API_KEY', 'SECRET_OR_STACK'],
-  ['ARK_API_KEY', 'SECRET_OR_STACK'],
+  ['https://example.org', 'UNREQUESTED_URL'], ['Apple A18 Pro (MacBook Neo)', 'BACKEND_MAPPING_NAME_LEAK'],
+  ['OPENAI_API_KEY', 'SECRET_OR_STACK'], ['ARK_API_KEY', 'SECRET_OR_STACK'], ['Error: at dispatcher', 'SECRET_OR_STACK'],
+  ['at handleTurn (handler.ts:9:2)', 'SECRET_OR_STACK'], ['reasoning_content', 'SECRET_OR_STACK'],
 ])('T-L1-10 U12 C4 rejects %s', (text, code) => {
   const input = proposal();
   input.response.recommendation_batch!.cards[0]!.highlights = [text];
   rejected(input, 'C4', code);
 });
 
-it('C4 rejects multiple clarification questions and unverified requested URLs', () => {
+it('C4 allows requested URLs only when they match the verified source', () => {
   const input = proposal();
   input.response.recommendation_batch = null;
-  input.response.response_kind = 'clarification';
-  input.response.assistant_text = '玩什么？多少预算？';
-  rejected(input, 'C4', 'BUNDLED_QUESTION');
-  input.response.assistant_text = '主要玩哪个游戏？';
-  input.session.clarification_used = 3;
-  rejected(input, 'C1', 'CLARIFICATION_LIMIT');
   input.response.response_kind = 'qa_answer';
-  input.allowUrls = true;
   const url = product('2137392').sources[0]!.source_url;
   input.response.assistant_text = '参数来源：' + url + '。';
+  rejected(input, 'C4', 'UNREQUESTED_URL');
+  input.allowUrls = true;
   expect(runPublishGate(input).passed).toBe(true);
   input.response.assistant_text = url + '/unknown';
   rejected(input, 'C4', 'UNREQUESTED_URL');
 });
 
-function budgetClarification(text: string) {
-  const input = proposal();
-  input.session.pending_confirmations = [{ id: 'requirement_conflict', type: 'requirement_conflict',
-    summary: '预算上限低于下限', blocking_r01: true }];
-  Object.assign(input.response, { response_kind: 'clarification', ui_badge: 'waiting_user',
-    recommendation_batch: null, assistant_text: text });
-  return runPublishGate(input);
-}
-
-it.each([
-  '预算上限 5,000 元，同时又希望 8,000 元以上，请问应以哪一个预算为准？',
-  '您提到的 5,000 元上限以及 8,000 元下限存在冲突，请问以哪个为准？',
-  '这些条件不能同时满足，以哪个为准？',
-  '上限以及下限，以哪个为准？',
-])('C030 C4 放行复述预算冲突后只问一个缺口：%s', text => {
-  expect(budgetClarification(text)).toEqual({ passed: true, violations: [] });
+it.each([null, '', '  \n '])('C4 rejects an empty clarification (%j)', text => {
+  const input = waitingOnGame(1);
+  input.response.assistant_text = text;
+  rejected(input, 'C4', 'EMPTY_CLARIFICATION');
 });
 
-const multipleMarks = { parts: ['多个问号', '合并为只带一个问号'], excludes: '追加发问' };
-const extraQuestion = { parts: ['请删除', '追加发问词', '当前单个缺口'], excludes: '多个问号' };
-it.each([
-  ['请问以 5,000 为准吗？还是 8,000 以上？', multipleMarks],
-  ['您预算以哪个为准，另外还玩别的游戏吗？', extraQuestion],
-  ['预算上限是多少，顺便问下还玩什么游戏？', extraQuestion],
-  ['预算按 5,000 元吗?另外还玩别的游戏吗？', multipleMarks],
-] as const)('C030 C4 拒绝“%s”并说明怎样改为单问', (text, feedback) => {
-  const gate = budgetClarification(text);
-  expect(gate.passed).toBe(false);
-  expect(gate.violations).toMatchObject([{ stage: 'C4', code: 'BUNDLED_QUESTION' }]);
-  const message = gate.violations[0]!.message;
-  for (const part of feedback.parts) expect(message).toContain(part);
-  expect(message).not.toContain(feedback.excludes);
-});
-
-it('C030 C4 仍然拒绝空白的澄清', () => {
-  expect(budgetClarification('  ')).toMatchObject({ passed: false, violations: [{ stage: 'C4', code: 'BUNDLED_QUESTION' }] });
+it('C4 accepts nonempty clarifications regardless of punctuation or the number of questions', () => {
+  const input = waitingOnGame(1);
+  input.response.assistant_text = '主要玩什么？另外预算多少？';
+  expect(runPublishGate(input)).toEqual({ passed: true, violations: [] });
 });
 
 it('T-L1-04 U03/E18 outputs conditional price verbatim, scores only in comparisons, optional display rows', () => {
@@ -203,13 +170,20 @@ it('B02/C4 checks extracted labels and permits official model strings containing
   expect(JSON.stringify(summary)).not.toMatch(/OPENAI_API_KEY|R01/);
 });
 
-it('C1 clarification cap also applies to a question disguised as a QA answer', () => {
+it.each(['qa_answer', 'unable_to_recommend'] as const)('C1 does not scan %s text for questions after three clarifications', kind => {
   const input = proposal();
   input.session.clarification_used = 3;
-  input.response.response_kind = 'qa_answer';
   input.response.recommendation_batch = null;
-  input.response.assistant_text = '能否告诉我你的预算？';
-  rejected(input, 'C1', 'CLARIFICATION_LIMIT');
+  input.response.response_kind = kind;
+  const text = '能否告诉我你的预算？';
+  if (kind === 'qa_answer') {
+    input.response.assistant_text = text;
+  } else {
+    input.response.unable_to_recommend = {
+      reason_category: 'clarification_exhausted', title: '必要信息不足', explanation: '尚未确认游戏需求。', next_steps: [text],
+    };
+  }
+  expect(runPublishGate(input)).toEqual({ passed: true, violations: [] });
 });
 
 function waitingOnGame(used: number): GateInput {
@@ -251,8 +225,8 @@ it('a free continuation needs a previously charged question and remains subject 
   input.response.ui_badge = 'idle';
   rejected(input, 'C1', 'INVALID_CLARIFICATION_CONTINUATION');
   input.response.ui_badge = 'waiting_user';
-  input.response.assistant_text = '主要玩什么？另外预算多少？';
-  rejected(input, 'C4', 'BUNDLED_QUESTION');
+  input.response.assistant_text = ' ';
+  rejected(input, 'C4', 'EMPTY_CLARIFICATION');
   input.response.assistant_text = 'PASS。主要玩什么？';
   rejected(input, 'C4', 'INTERNAL_CODE');
 });
@@ -286,62 +260,27 @@ it('C3 checks condition-price disclosure and C4 caps cards at three', () => {
   rejected(input, 'C4', 'CARD_COUNT');
 });
 
-function checkAssistantCopy(text: string, kind: 'qa_answer' | 'clarification' = 'qa_answer') {
-  const input = proposal();
-  input.response.recommendation_batch = null;
-  input.response.response_kind = kind;
+it.each([
+  '不能核验是否能高画质稳 60 帧。你愿意只按最低配置筛选吗？',
+  '此处只列历史参考价，无法核对实时成交价。',
+])('C4 accepts price and frame-rate disclaimers: %s', text => {
+  const input = waitingOnGame(1);
   input.response.assistant_text = text;
-  return runPublishGate(input);
-}
-
-it.each([
-  ['qa_answer', '不代表实时成交价。'],
-  ['qa_answer', '配置达标不代表实测帧率或画质。'],
-  ['qa_answer', '不保证画质或帧率。'],
-  ['qa_answer', '不能保证稳定 240 帧。'],
-  ['qa_answer', '不保证能稳定60 FPS。'],
-  ['clarification', '240Hz 刷新率不等于稳定 240 帧。您接受按配置档位筛选吗？'],
-] as const)('C038/C074 C4 放行直接否定效果或实时价格的 %s 文案：%s', (kind, text) => {
-  expect(checkAssistantCopy(text, kind)).toEqual({ passed: true, violations: [] });
+  expect(runPublishGate(input)).toEqual({ passed: true, violations: [] });
 });
 
 it.each([
-  '这款能保证60帧。',
-  '不代表实时价，但能稳 60 帧。',
-  '不保证 4K，但高画质流畅。',
-  '性价比极高。',
-  '无法保证 4K 但能保证60帧。',
-  '不代表实时成交价。这款能稳定 60 FPS。',
-  '不是顶配也能稳60帧。',
-  '并非不能保证60帧。',
-  '不保证也稳60帧。',
-  '不保证帧率，但性价比极高。',
-  '并非全网最优。',
-  '不能称为性能很强。',
-])('C038/C074 C4 拦截肯定承诺及绝对营销：%s', text => {
-  expect(checkAssistantCopy(text)).toMatchObject({ passed: false,
-    violations: [{ stage: 'C4', code: 'PROHIBITED_MARKETING_OR_FPS' }] });
-});
-
-it('C038/C074 用户提供的条件标签仍保守过滤受限表述', () => {
-  expect(safeConditionLabel('不代表实时成交价', '未核实的价格条件')).toBe('未核实的价格条件');
-  expect(safeConditionLabel('这款能保证60帧', '未核实的性能条件')).toBe('未核实的性能条件');
-  expect(safeConditionLabel('必须 240 帧以上', '未核实的性能条件')).toBe('未核实的性能条件');
-});
-
-it.each([
-  '配置达标不代表实测帧率或画质。',
-  '筛选只核验配置门槛，不保证画质、帧率或流畅度。',
-  '仅核验配置是否达标，不保证画质或帧率。',
-])('S04 C4 放行免责说明，仍拦截同一张卡片里的另一条帧率承诺：%s', disclaimer => {
+  '其性能分见 PassMark 和 G3D 榜单。',
+  '性价比极高，全市场最优。',
+  '实时成交价为 7000 元，这款能保证60帧。',
+])('C3/C4 leave semantic copy assessment to the prompt and offline evaluation: %s', text => {
   const input = proposal();
-  input.response.recommendation_batch = null;
-  input.response.response_kind = 'unable_to_recommend';
-  input.response.unable_to_recommend = {
-    reason_category: 'out_of_scope', title: '只能核验最低配置', explanation: '本地未收录该游戏的推荐配置。',
-    next_steps: [disclaimer],
-  };
-  expect(runPublishGate(input).passed).toBe(true);
-  input.response.unable_to_recommend.next_steps.push('这款能保证60帧。');
-  rejected(input, 'C4', 'PROHIBITED_MARKETING_OR_FPS');
+  input.response.recommendation_batch!.cards[0]!.highlights = [text];
+  expect(runPublishGate(input)).toEqual({ passed: true, violations: [] });
+});
+
+it.each([
+  'ZOL-2137392', 'g3d_mark', 'OPENAI_API_KEY', 'https://example.org',
+])('filters technical leaks in condition labels: %s', text => {
+  expect(safeConditionLabel(text, '已记录条件')).toBe('已记录条件');
 });

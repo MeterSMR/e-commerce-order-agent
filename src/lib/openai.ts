@@ -122,10 +122,11 @@ async function requestModel(request: LlmRequest, signal: AbortSignal): Promise<L
   // function tools at every supported SOL effort, so send just that mode to
   // Responses directly. Compatible gateways keep the protocol they requested.
   const isSol = config.provider === 'openai' && config.model === 'gpt-6.2-sol';
+  const isArkKimi = config.provider === 'ark' && config.model === 'kimi-k3-1-pro-261024';
   const officialSolTools = isSol && mode === 'decide' && new URL(sdk.baseURL).origin === 'https://api.openai.com';
   const common = {
     model: config.model, store: false,
-    ...(isSol ? {} : {temperature: mode === 'parse' ? 0 : 0.2}),
+    ...(isSol || isArkKimi ? {} : {temperature: mode === 'parse' ? 0 : 0.2}),
   };
   const tools = (request.tools ?? []).map(name => actionTool(name, request.answerCapabilities === true));
   let format;

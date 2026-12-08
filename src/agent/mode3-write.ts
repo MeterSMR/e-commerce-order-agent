@@ -6,7 +6,7 @@ import { buildWriteContext, makeResponse, type TurnRuntime } from './context-bui
 import { batchDraft, compareDraft, publish, RejectedAction } from './publication';
 
 async function write(rt: TurnRuntime, mode: 'batch' | 'compare', ids: string[]) {
-  const context = buildWriteContext(rt.session, ids);
+  const context = buildWriteContext(rt.session, ids, { includeScores: mode === 'compare' });
   let feedback: string | null = null;
   while (true) {
     rt.assertActive();

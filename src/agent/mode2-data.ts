@@ -8,6 +8,7 @@ import { evaluateSingleGameSuitability } from '@/rules/game-suitability';
 import { evaluateHardConstraints } from '@/rules/hard-constraints';
 import { queryProducts } from '@/tools/query-products';
 import { queryGameRules } from '@/tools/query-game-rules';
+import { identifyRequestedTier } from './requirement-reducer';
 import type { ParsedTurnOutput, QueryGameRulesArgsSchema, QueryProductsArgsSchema } from './schemas';
 import { productIndex, ruleStats, type TurnRuntime } from './context-builder';
 import { RejectedAction } from './publication';
@@ -25,6 +26,10 @@ function requestedTier(raw: string | null) {
 function ruleNeeded(game: GameRequirement, parsed: ParsedTurnOutput): RuleQuery | null {
   if (!game.game_id) return null;
   const proposed = parsed.requirement_patch.games.find(g => g.mapped_game_id === game.game_id);
+  if (!game.tier_supported && game.requested_tier_raw) {
+    const requested = identifyRequestedTier(game.requested_tier_raw, proposed?.mapped_tier_id ?? null);
+    return { game_id: game.game_id, tier_id: requested ?? game.requested_tier_raw };
+  }
   return { game_id: game.game_id, tier_id: game.resolved_tier_id ?? proposed?.mapped_tier_id ?? requestedTier(game.requested_tier_raw) ?? defaultTier(game.game_id) };
 }
 

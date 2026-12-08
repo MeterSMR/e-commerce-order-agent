@@ -36,7 +36,7 @@ afterEach(async () => {
 });
 
 it.each([
-  ['ark','deepseek-v4-1-flash-economy-261017'], ['openai','offline-compatible-model'],
+  ['ark','kimi-k3-1-pro-261024'], ['openai','offline-compatible-model'],
 ])('binds a fresh date to %s/%s, scrubs both credentials and resumes without repeating SDK calls', async (provider,model) => {
   vi.stubEnv('MODEL_PROVIDER',provider);
   vi.stubEnv('OPENAI_MODEL',model);
@@ -70,7 +70,7 @@ it.each([
   expect(fetch).toHaveBeenCalledTimes(count);
 });
 
-it('preserves historical unmarked GPT results and rejects an Ark resume before billing', async () => {
+it('resumes historical unmarked GPT results by default and rejects an Ark resume before billing', async () => {
   const fetch=vi.fn(() => {throw new Error('unexpected SDK request');});
   vi.stubGlobal('fetch',fetch);
   for (const id of pilots) {
@@ -80,7 +80,7 @@ it('preserves historical unmarked GPT results and rejects an Ark resume before b
       await copyFile(path.join(repo,item),item);
     }
   }
-  vi.stubEnv('MODEL_PROVIDER','openai');
+  vi.stubEnv('MODEL_PROVIDER',undefined);
   await main(args);
   await expect(readFile(base+'/batch.json')).rejects.toMatchObject({code:'ENOENT'});
   const resultPath=base+'/C001/result.json';
@@ -97,7 +97,7 @@ it.each(['started','receipt.json'])('rejects a foreign pending %s before process
   const fetch=vi.fn(() => {throw new Error('unexpected SDK request');});
   vi.stubGlobal('fetch',fetch);
   await mkdir(base+'/C100',{recursive:true});
-  const ark={provider:'ark',model:'deepseek-v4-1-flash-economy-261017'};
+  const ark={provider:'ark',model:'kimi-k3-1-pro-261024'};
   await writeFile(base+'/batch.json',JSON.stringify(ark));
   await writeFile(base+'/C100/.step-1.'+extension,JSON.stringify({provider:'openai',model:'gpt-6.2-sol'}));
   await expect(main(args)).rejects.toThrow(/属于另一供应商或模型/);

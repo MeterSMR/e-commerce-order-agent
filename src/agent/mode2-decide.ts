@@ -11,6 +11,7 @@ import {
 import { asksSources, buildWriteContext, makeResponse, productIndex, relevantRules, ruleStats, sourceUrls, type TurnRuntime } from './context-builder';
 import { isRead, neededRules, prepareQuery, refreshQualification, ruleKey, runQueries, updateAdhoc } from './mode2-data';
 import { batchDraft, compareDraft, publish, RejectedAction } from './publication';
+import { availableGameTiers } from './requirement-reducer';
 
 type ReplyKind = z.infer<typeof SubmitReplyArgsSchema>['reply_kind'] | 'clarification' | 'query';
 type Reason = UnableToRecommendVM['reason_category'];
@@ -93,12 +94,17 @@ function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
   const pending = session.pending_confirmations.filter(g => g.blocking_r01);
   const unsupported = nonGamingOnly || (shopping && games.some(g => g.necessity === 'required' && !g.game_id));
   // Confirm an unavailable tier against the read-only source before presenting a fallback.
-  const verifyTier = shopping && unread.some(q => session.requirements.games.some(g =>
-    g.game_id === q.game_id && g.necessity === 'required' && !g.tier_supported));
-  const refused = parsed.user_refused_clarification ||
-    (parsed.confirmations.accept_over_target_budget === false && pending.some(g => g.type === 'over_target_budget')) ||
-    (parsed.confirmations.accept_verifiable_experience_scope === false && pending.some(g => g.type === 'experience_scope'));
+  const unverifiedTiers = shopping ? unread.filter(q => games.some(g =>
+    g.game_id === q.game_id && g.necessity === 'required' && !g.tier_supported)) : [];
+  const verifyTier = unverifiedTiers.length > 0;
+  if (verifyTier) unread = unverifiedTiers;
   const awaitedGap = pending.find(g => g.type === session.awaiting_clarification);
+  const awaitingScope = awaitedGap?.type === 'experience_scope' || awaitedGap?.type === 'unsupported_tier';
+  const refusedScope = (awaitingScope || awaitedGap?.type === 'requirement_conflict') &&
+    parsed.confirmations.accept_verifiable_experience_scope === false && pending.some(g => g.type === 'experience_scope');
+  const refused = !parsed.is_hypothetical_only && !!awaitedGap && (parsed.user_refused_clarification ||
+    (awaitedGap.type === 'over_target_budget' && parsed.confirmations.accept_over_target_budget === false) || refusedScope);
+  const declinedScope = refused && (awaitingScope || refusedScope);
   const waitingAside = awaitedGap && !rt.changedFields.length &&
     parsed.intents.every(i => i === 'ask_capabilities' || i === 'off_topic');
   const resumeGap = waitingAside && !refused && parsed.intents.length === 1 && parsed.intents[0] === 'ask_capabilities'
@@ -108,7 +114,7 @@ function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
   let ids = intent.ids;
   if (resumeGap) {
     expected = 'clarification';
-  } else if (shopping || waitingAside) {
+  } else if (shopping || waitingAside || declinedScope) {
     if (unsupported) reason = 'out_of_scope';
     else if (pending.length && (refused || session.clarification_used >= 3)) {
       reason = session.clarification_used >= 3 ? 'clarification_exhausted' : pending.some(g => g.type === 'requirement_conflict') ? 'conflict'
@@ -119,19 +125,19 @@ function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
     else if (!session.ranked_qualified_sku_ids.length) reason = stats.unknown_candidate_count > 0 ? 'insufficient_evidence' : 'no_match';
     else expected = 'recommendation';
     if (reason) expected = 'unable_to_recommend';
-    ids = sliceNextBatch(session.ranked_qualified_sku_ids, session.shown_sku_ids).batchSkuIds;
+    ids = declinedScope ? [] : sliceNextBatch(session.ranked_qualified_sku_ids, session.shown_sku_ids).batchSkuIds;
   } else if (unread.length) {
     expected = 'query';
   }
   const knownIds = productIndex(session);
   const missingProducts = intent.ids.filter(id => !knownIds.has(id) && !session.confirmed_missing_keys.includes('sku:' + id));
-  if (allowNamedCatalog) expected = 'query';
+  if (allowNamedCatalog && !reason) expected = 'query';
   const allowed: ActionName[] = [];
   const needsUserRequirements = pending.some(g =>
     ['missing_game', 'game_necessity_ambiguity', 'requirement_conflict'].includes(g.type));
   const canQuery = !reason && !(shopping && needsUserRequirements);
   if (canQuery && !verifyTier && ((shopping && !session.catalog_loaded) || allowNamedCatalog)) allowed.push('query_products');
-  if (canQuery && unread.length) allowed.push('query_game_rules');
+  if (!reason && unread.length && (canQuery || verifyTier)) allowed.push('query_game_rules');
   if (expected === 'clarification' && (session.clarification_used < 3 || resumeGap)) allowed.push('ask_clarification');
   allowed.push('submit_reply');
   let hint = intent.hint;
@@ -146,6 +152,8 @@ function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
   } else if (nonGamingOnly) {
     hint = '在说明中点明用户提出的具体用途和软件，解释无法据此评估机型。' + capabilities
       + '在下一步建议中列出这四款游戏，引导用户主动选择需要核验的游戏。';
+  } else if (declinedScope && reason) {
+    hint = '根据待确认项和 expected_reason 说明为什么本次无法推荐。说明所要求的实际体验无法保证，列出已收录的核验范围，并尊重用户的拒绝，不再追问或推荐机型。';
   } else if (resumeGap) {
     const lastQuestion = session.history.findLast(turn => turn.role === 'assistant' && turn.outcome === 'R03')?.text;
     hint = `先在 answer_text 中简答用户问到的内容。问支持范围时列出游戏全名：${capabilities}问判断规则时，说明将电脑配置与游戏收录档位逐项核对，只能判断配置达标，无法验证实际画质和运行表现。`
@@ -163,6 +171,7 @@ function plan(rt: TurnRuntime, parsed: ParsedTurnOutput, forceEval: boolean) {
       + '最后一句用陈述句引导用户说明预算（已知则沿用）并从四款支持游戏中选择，列出游戏全名。' + capabilities
       + '若属售后保修咨询，末句只引导联系品牌官方售后，不编造电话。';
   }
+  if (expected === 'clarification') hint += '请调用 ask_clarification，target_gap 指向待确认项，question 只问一个问题。';
   return { expected, reason, ids, missingProducts, hint, shopping, allowNamedCatalog, needs, unread, allowed, stats, resumeGap };
 }
 
@@ -171,11 +180,17 @@ type Plan = ReturnType<typeof plan>;
 function decisionContext(rt: TurnRuntime, p: Plan, parsed: ParsedTurnOutput, feedback: string | null) {
   const { session } = rt;
   const includeSources = asksSources(parsed);
+  const knownIds = p.ids.filter(id => session.products.some(product => product.sku_id === id));
+  const availableTiers = availableGameTiers(session.requirements.games, parsed.target_reference.followup_game_id);
   return {
-    ...buildWriteContext(session, p.ids.filter(id => session.products.some(product => product.sku_id === id)), includeSources),
+    ...buildWriteContext(session, knownIds, { includeScores: !p.shopping, includeSources }),
     target_sku_ids: p.ids, unread_sku_ids: p.missingProducts,
     message: rt.req.action === 'message' ? rt.req.text : session.history.filter(h => h.role === 'user').at(-1)?.text,
     parsed_turn: parsed, catalog_loaded: session.catalog_loaded, pending_confirmations: session.pending_confirmations,
+    ...(availableTiers.length ? {
+      available_game_tiers: availableTiers,
+      tier_scope_note: '每款游戏未列出的档位均未收录。不要跨游戏借用档位，不建议核验未收录档位或按稳帧目标筛选机型。',
+    } : {}),
     clarification_remaining: 3 - session.clarification_used, rule_statistics: p.stats,
     unread_game_rules: p.unread, loaded_game_rule_keys: session.loaded_game_rule_keys,
     confirmed_missing: session.confirmed_missing_keys,
@@ -199,6 +214,23 @@ function decisionContext(rt: TurnRuntime, p: Plan, parsed: ParsedTurnOutput, fee
 
 function submit(rt: TurnRuntime, p: Plan, parsed: ParsedTurnOutput, args: z.infer<typeof SubmitReplyArgsSchema>) {
   const kind = args.reply_kind;
+  if (p.expected === 'query') {
+    const tools = p.allowed.filter(name => name.startsWith('query_'));
+    if (!tools.length) throw new RejectedAction('重复查询已达保护上限，当前仍缺核验依据，不能发布结论。', 'incompatible_reply_kind');
+    throw new RejectedAction('当前还有未读取的依据，不能提交回复。请按本轮缺少的数据调用 ' + tools.join(' 或 ') +
+      '；游戏和档位取自 unread_game_rules，需求版本取自 requirements.requirement_revision。', 'incompatible_reply_kind');
+  }
+  if (p.expected === 'clarification' && (kind !== 'recommendation' || !p.shopping || !rt.session.catalog_loaded || p.unread.length)) {
+    const gaps = p.resumeGap ? [p.resumeGap.type] : rt.session.pending_confirmations.filter(g => g.blocking_r01).map(g => g.type);
+    throw new RejectedAction('当前正在等待用户确认，不能用 submit_reply 提交普通回答或无法推荐。请调用 ask_clarification，' +
+      'target_gap 从 ' + [...new Set(gaps)].join('、') + ' 中选一项，question 只问一个确认问题。' +
+      (p.resumeGap ? '在 answer_text 中先回答本轮反问。' : ''), 'incompatible_reply_kind');
+  }
+  // Attempted recommendations with a complete snapshot still go through C1 for unresolved business gaps.
+  if (kind !== p.expected && !(kind === 'recommendation' && p.expected === 'clarification')) {
+    throw new RejectedAction('请调用 submit_reply，reply_kind 使用 ' + p.expected +
+      (p.reason ? '，unable_detail.reason_category 使用 ' + p.reason : '') + '。', 'incompatible_reply_kind');
+  }
   const activeField = {
     recommendation: 'card_copies', comparison: 'comparison_copies',
     unable_to_recommend: 'unable_detail', qa_answer: 'answer_text',
@@ -212,19 +244,17 @@ function submit(rt: TurnRuntime, p: Plan, parsed: ParsedTurnOutput, args: z.infe
     if (!p.shopping || !args.card_copies || !rt.session.catalog_loaded || p.unread.length) {
       throw new RejectedAction('推荐前须按有效需求查全商品和相关配置档位，并通过资格核验。', 'recommendation_before_validation');
     }
-    if (p.expected !== kind && p.expected !== 'clarification') throw new RejectedAction('当前没有可发布的合格批次。');
     const draft = batchDraft(rt, p.ids, args.card_copies);
     if (parsed.intents.includes('ask_capabilities') || parsed.secondary_questions.some(q => /支持.{0,8}游戏|哪些游戏/.test(q))) draft.assistant_text = capabilities;
     return publish(rt, draft, p.ids, args.card_copies.map(c => c.sku_id));
   }
-  if (kind !== p.expected) throw new RejectedAction('所选回复不符合当前核验状态，请参考 expected_reply。', 'incompatible_reply_kind');
   if (kind === 'comparison') {
     if (!args.comparison_copies) throw new RejectedAction('请为每个所选机型提供对比文案。');
     return publish(rt, compareDraft(rt, p.ids, args.comparison_copies), p.ids, args.comparison_copies.map(c => c.sku_id));
   }
   const draft = makeResponse(rt, kind);
   if (kind === 'unable_to_recommend') {
-    if (!args.unable_detail || args.unable_detail.reason_category !== p.reason) throw new RejectedAction('无法推荐原因必须与核验结果一致。', 'wrong_reason_category');
+    if (!args.unable_detail || args.unable_detail.reason_category !== p.reason) throw new RejectedAction('请将 unable_detail.reason_category 设为 ' + p.reason + '。', 'wrong_reason_category');
     draft.unable_to_recommend = args.unable_detail;
   } else {
     if (!args.answer_text?.trim()) throw new RejectedAction('请提供针对本轮问题的简短回答。');

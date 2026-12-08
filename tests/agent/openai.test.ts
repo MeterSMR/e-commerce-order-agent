@@ -19,7 +19,7 @@ function assertStrict(node: unknown) {
 }
 
 beforeEach(() => {
-  vi.stubEnv('MODEL_PROVIDER', 'openai');
+  vi.stubEnv('MODEL_PROVIDER', undefined);
 });
 
 afterEach(() => {
@@ -73,6 +73,9 @@ describe.each(['chat_completions', 'responses'] as const)('%s wire contract', pr
     else expect(body.reasoning_effort).toBe('low');
     const messages = body.messages ?? body.input;
     expect(messages[0]).toEqual({role: 'system', content: SYSTEM_PROMPT});
+    if (mode !== 'parse') {
+      expect(messages[1]).toMatchObject({role: 'system', content: expect.stringContaining('本机事实或对应游戏档位的核验结果')});
+    }
     expect(messages.at(-1).role).toBe('user');
     expect(JSON.stringify(body)).not.toContain('offline-test-only');
     if (mode === 'decide') {
@@ -158,11 +161,17 @@ describe.each(['chat_completions', 'responses'] as const)('%s wire contract', pr
   });
 });
 
-it('uses one native Responses call for official SOL tools in Chat mode', async () => {
+it('defaults to official OpenAI Chat and uses native Responses for SOL tools', async () => {
   vi.stubEnv('OPENAI_API_KEY', 'offline-test-only');
-  vi.stubEnv('OPENAI_BASE_URL', 'https://api.openai.com/v1');
-  vi.stubEnv('OPENAI_MODEL', 'gpt-6.2-sol');
-  vi.stubEnv('OPENAI_API_PROTOCOL', 'chat_completions');
+  vi.stubEnv('ARK_API_KEY', 'inactive-ark-key');
+  vi.stubEnv('OPENAI_BASE_URL', undefined);
+  vi.stubEnv('OPENAI_MODEL', undefined);
+  vi.stubEnv('OPENAI_API_PROTOCOL', undefined);
+  const {getModelConfig} = await import('@/lib/model-config');
+  expect(getModelConfig()).toEqual({
+    provider:'openai', model:'gpt-6.2-sol', apiKey:'offline-test-only',
+    baseURL:'https://api.openai.com/v1', protocol:'chat_completions',
+  });
   const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(Response.json({object:'response',output:[]}));
   vi.stubGlobal('fetch', mockFetch);
   const {openaiClient} = await import('@/lib/openai');
@@ -179,7 +188,7 @@ it('uses one native Responses call for official SOL tools in Chat mode', async (
 it.each(['chat_completions', 'responses'] as const)('keeps explicitly selected models’ sampling settings on %s', async protocol => {
   vi.stubEnv('OPENAI_API_KEY', 'offline-test-only');
   vi.stubEnv('OPENAI_BASE_URL', 'https://offline.invalid/v1');
-  vi.stubEnv('OPENAI_MODEL', 'custom-compatible-model');
+  vi.stubEnv('OPENAI_MODEL', 'kimi-k3-1-pro-261024');
   vi.stubEnv('OPENAI_API_PROTOCOL', protocol);
   const response = protocol === 'chat_completions'
     ? {choices:[{message:{content:'{}'}}]} : {object:'response',output:[]};
@@ -213,11 +222,11 @@ it('discards gateway error details and headers while preserving retry classifica
 });
 
 describe('Ark and OpenAI profile isolation', () => {
-  const arkModel = 'deepseek-v4-1-flash-economy-261017';
+  const arkModel = 'kimi-k3-1-pro-261024';
   const arkBase = 'https://ark.cn-beijing.volces.com/api/v3';
 
-  it.each<LlmRequest['mode']>(['parse','decide','batch','compare'])('sends %s only to Ark Responses by default', async mode => {
-    vi.stubEnv('MODEL_PROVIDER', undefined);
+  it.each<LlmRequest['mode']>(['parse','decide','batch','compare'])('sends %s only to Ark Responses when Ark is selected', async mode => {
+    vi.stubEnv('MODEL_PROVIDER', 'ark');
     vi.stubEnv('ARK_API_KEY', 'ark-offline-key');
     vi.stubEnv('OPENAI_API_KEY', 'openai-offline-key');
     vi.stubEnv('OPENAI_BASE_URL', 'https://wrong.invalid/v1');
@@ -238,7 +247,8 @@ describe('Ark and OpenAI profile isolation', () => {
     expect(headers.get('authorization')).toBe('Bearer ark-offline-key');
     for (const name of ['openai-organization', 'openai-project', 'x-other-key']) expect(headers.has(name)).toBe(false);
     const body = JSON.parse(String(init?.body));
-    expect(body).toMatchObject({model:arkModel, store:false, temperature:mode === 'parse' ? 0 : 0.2});
+    expect(body).toMatchObject({model:arkModel, store:false});
+    expect(body).not.toHaveProperty('temperature');
     expect(body.reasoning).toEqual({effort:'low'});
     if (mode === 'decide') {
       expect(body).toMatchObject({tools:[{name:'submit_reply', strict:true}], tool_choice:'required', parallel_tool_calls:true});

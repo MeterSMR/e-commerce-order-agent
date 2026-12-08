@@ -56,7 +56,11 @@ function cpuScoreSource(item: ProductItem, session: SessionState) {
   return snapshot.name?.toLowerCase().startsWith(publisher + ' ') ? snapshot.name : null;
 }
 
-export function buildWriteContext(session: SessionState, ids: string[], includeSources = false) {
+export function buildWriteContext(
+  session: SessionState,
+  ids: string[],
+  { includeScores, includeSources = false }: { includeScores: boolean; includeSources?: boolean },
+) {
   const byId = productIndex(session);
   const products = ids.slice(0, 3).map(id => {
     const item = byId.get(id);
@@ -65,7 +69,10 @@ export function buildWriteContext(session: SessionState, ids: string[], includeS
     const evaluation = cached?.evaluated_at_revision === session.requirements.requirement_revision ? cached : undefined;
     return {
       sku_id: id, display_name: formatDisplayName(item), price: item.price, specs: item.specs,
-      cpu_score: item.benchmarks.cpu_mark ?? '暂无法比较', gpu_score: item.benchmarks.g3d_mark ?? '暂无法比较',
+      ...(includeScores ? {
+        cpu_score: item.benchmarks.cpu_mark ?? '暂无法比较',
+        gpu_score: item.benchmarks.g3d_mark ?? '暂无法比较',
+      } : {}),
       budget_band: evaluation?.hard_eval.budget_band, price_note: evaluation?.hard_eval.price_note,
       required_games: gameResults(evaluation?.required_game_evals ?? null),
       optional_games: gameResults(evaluation?.optional_game_evals ?? null),
