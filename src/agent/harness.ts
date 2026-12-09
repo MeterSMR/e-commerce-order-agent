@@ -136,6 +136,7 @@ export async function handleAgentTurn(req: AgentTurnRequest, deps: HarnessDeps):
         }
         return result.output;
       } catch (error) {
+        if (!signal.aborted || signal.reason === 'TIMEOUT') trace.modelCallFailed(request.mode, error);
         assertActive();
         if (trace.transientRetries >= config.MAX_TRANSIENT_RETRIES || deadline - Date.now() < 8000
           || (!perCall.aborted && !transient(error))) throw (perCall.aborted ? new Error('TIMEOUT') : error);

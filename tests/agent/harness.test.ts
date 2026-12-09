@@ -1020,3 +1020,29 @@ describe('批内咨询、不可变状态与故障恢复', () => {
     expect(await handleAgentTurn(request,d.deps)).toMatchObject({httpStatus:409,body:{code:'STALE_EPOCH'}});
   });
 });
+
+it.each(['preview', 'production'])('limits redacted model diagnostics to Preview (%s)', async environment => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.stubEnv('VERCEL_ENV', environment);
+  try {
+    const d = new Driver();
+    const req = d.request({ action: 'message', text: 'private shopping request' });
+    d.script.push(dynamic('parse', () => {
+      throw Object.assign(new Error('private gateway response'), { status: 401, headers: { authorization: 'private key' } });
+    }));
+    const result = await handleAgentTurn(req, d.deps);
+    expect(result.body).toMatchObject({ execution_error: { error_code: 'MODEL_ERROR' } });
+    if (environment === 'preview') {
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(warn.mock.calls[0]![0])).toEqual({
+        event: 'agent_model_call_failed', request_id: req.request_id, mode: 'parse',
+        provider: expect.any(String), model: expect.any(String), upstream_status: 401,
+      });
+    } else {
+      expect(warn).not.toHaveBeenCalled();
+    }
+  } finally {
+    vi.unstubAllEnvs();
+    warn.mockRestore();
+  }
+});

@@ -4,6 +4,7 @@ import { appendFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import type { EffectiveRequirements, SessionState } from './types';
 import { getEnv } from './env';
+import type { LlmRequest } from './openai';
 import type { ModelConfig } from './model-config';
 import { SYSTEM_PROMPT_VERSION } from '@/agent/prompts';
 import type { HarnessConfig } from '@/agent/config';
@@ -109,6 +110,17 @@ export class TurnTrace {
       user_input_meta: userText !== undefined ? { char_length: userText.length, sha256_prefix: hash(userText),
         raw_text_for_eval: env.TRACE_INCLUDE_RAW_USER_TEXT ? redactText(userText) : null } : null,
     });
+  }
+  // Vercel Runtime Logs are available even when the JSONL trace directory is read-only.
+  modelCallFailed(mode: LlmRequest['mode'], error: unknown) {
+    if (process.env.VERCEL_ENV !== 'preview') return;
+    const status = error instanceof Error && 'status' in error ? error.status : null;
+    console.warn(JSON.stringify({
+      event: 'agent_model_call_failed', request_id: this.id, mode,
+      provider: this.provider, model: redactText(this.model).slice(0, 100),
+      upstream_status: typeof status === 'number' && Number.isInteger(status)
+        && status >= 100 && status <= 599 ? status : null,
+    }));
   }
   private emit(event_type: string, payload: Record<string, unknown>) {
     this.events.push({ ...payload, schema_version: '1.0', run_id: this.runId, session_id: this.sessionHash,
