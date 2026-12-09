@@ -310,3 +310,32 @@ test('拒绝与当前请求 ID、修订号或 epoch 不符的完整响应', asyn
     await expect(page.getByTestId('product-card-' + firstIds[0])).toBeVisible();
   }
 });
+
+test('手机导购保留草稿，按需展开机型参数并切换比较项目', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 660 });
+  const { requests } = await setup(page, req => req.action === 'compare' ? comparison(req) : batch(req));
+  const input = page.getByTestId('chat-input');
+  await input.fill('预算 9000 元');
+  const game = page.getByRole('button', { name: '填入游戏：原神' });
+  await game.click();
+  await game.click();
+  await expect(input).toHaveValue('预算 9000 元 还想玩《原神》。');
+  expect(requests).toHaveLength(0);
+  await page.getByTestId('chat-send-btn').click();
+  const shelf = page.getByTestId('recommendation-batch');
+  const conditions = page.getByTestId('condition-summary');
+  await conditions.locator('summary').click();
+  await expect(conditions.getByText('内存 ≥ 16GB', { exact: true })).toBeVisible();
+  await conditions.locator('summary').click();
+  const firstCard = shelf.getByRole('article').first();
+  await firstCard.getByText('查看配置').click();
+  await expect(firstCard.getByText('完整型号')).toBeVisible();
+  const choices = shelf.getByRole('checkbox');
+  await choices.nth(0).check();
+  await choices.nth(1).check();
+  await shelf.getByTestId('compare-submit-btn').click();
+  const result = page.getByTestId('comparison-table');
+  await result.getByLabel('比较项目').selectOption('selection_advice');
+  await expect(result.locator('dd').first()).toHaveText('结合预算和携带需求选择。');
+  await noOverflow(result);
+});

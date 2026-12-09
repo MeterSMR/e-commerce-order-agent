@@ -8,7 +8,7 @@ import { ChatInputFooter } from './ChatInputFooter';
 import { ConditionSummaryBar } from './ConditionSummaryBar';
 import { FloatingLauncher } from './FloatingLauncher';
 import { MessageTimeline, type TimelineEntry } from './MessageTimeline';
-import { WelcomeEmptyState } from './WelcomeEmptyState';
+import { WelcomeEmptyState, type GuideGame } from './WelcomeEmptyState';
 import { WidgetHeader } from './WidgetHeader';
 
 type Action = { action: 'message'; text: string } | { action: 'load_more' } |
@@ -52,7 +52,7 @@ async function post(path: string, body: unknown, signal?: AbortSignal) {
   });
 }
 
-export function ShoppingWidget({ children, priceDate }: { children: ReactNode; priceDate: string }) {
+export function ShoppingWidget({ children, priceDate, games }: { children: ReactNode; priceDate: string; games: GuideGame[] }) {
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
@@ -228,7 +228,15 @@ export function ShoppingWidget({ children, priceDate }: { children: ReactNode; p
             />
           ) : (
             <div className="welcome-area">
-              <WelcomeEmptyState onExample={text => { setInput(text); inputRef.current?.focus(); }} />
+              <WelcomeEmptyState games={games} onGame={name => {
+                setInput(draft => {
+                  if (!draft.trim()) return `我想玩《${name}》，有哪些合适的笔记本？`;
+                  if (draft.includes(name)) return draft;
+                  const combined = `${draft} 还想玩《${name}》。`;
+                  return combined.length <= 1000 ? combined : draft;
+                });
+                inputRef.current?.focus();
+              }} onExample={text => { setInput(text); inputRef.current?.focus(); }} />
             </div>
           )}
           <ChatInputFooter

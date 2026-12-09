@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { loadGameRules } from '../../src/lib/data-loader';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ChatInputFooter } from '../../src/components/ChatInputFooter';
 import { ConditionSummaryBar } from '../../src/components/ConditionSummaryBar';
@@ -19,13 +20,14 @@ function widgetText(entries: TimelineEntry[], selected: string[], reply: ChatTur
     h(ConditionSummaryBar, { summary: reply?.condition_summary ?? null }),
     reply
       ? h(MessageTimeline, { entries, selected, busy: false, onToggle: noop, onCompare: noop, onMore: noop, onRetry: noop })
-      : h(WelcomeEmptyState, { onExample: noop }),
+      : h(WelcomeEmptyState, { games: loadGameRules().games.map(g => ({ id: g.game_id, name: g.game_name })), onGame: noop, onExample: noop }),
     h(ChatInputFooter, { inputRef: { current: null }, value: '', busy: false, disclaimer: reply?.price_disclaimer ?? null,
       onChange: noop, onSend: noop }),
   );
 
   const dom = JSDOM.fragment(renderToStaticMarkup(widget));
-  dom.querySelectorAll('svg, [aria-hidden="true"], [hidden]').forEach(el => el.remove());
+  // The evaluation captures the desktop view with disclosures in their initial state.
+  dom.querySelectorAll('.compact-comparison, details:not([open]) > :not(summary), svg, [aria-hidden="true"], [hidden]').forEach(el => el.remove());
 
   // Preserve the accessible name of icon-only controls, the visible placeholder,
   // and checkbox state. Never export raw markup, test IDs, URLs absent from the

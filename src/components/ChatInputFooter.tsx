@@ -10,7 +10,7 @@ export function ChatInputFooter({ inputRef, value, busy, disclaimer, onChange, o
   return <footer className="chat-footer">
     <form onSubmit={event => { event.preventDefault(); onSend(); }} className="composer">
       <textarea data-testid="chat-input" ref={inputRef} rows={1} maxLength={1000} value={value} disabled={busy}
-        aria-label="输入选购需求" placeholder="请输入你的预算、想玩的游戏或条件调整…"
+        aria-label="输入选购需求" placeholder={disclaimer ? "追问机型，或调整预算和游戏…" : "输入预算、游戏或配置要求…"}
         onChange={e => onChange(e.target.value)}
         onKeyDown={e => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {

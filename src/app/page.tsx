@@ -20,7 +20,7 @@ export default function HomePage() {
     ({ sku_id, brand, model_name, catalog_type, specs, price }));
 
   return (
-    <ShoppingWidget priceDate={catalog.meta.price_captured_at}>
+    <ShoppingWidget priceDate={catalog.meta.price_captured_at} games={games.map(game => ({ id: game.game_id, name: game.game_name }))}>
       <a className="skip-link" href="#showroom">跳到选购内容</a>
       <header className="storebar">
         <div className="storebar-inner page-width">

@@ -3,9 +3,9 @@ import type { UiTaskBadge } from '@/lib/types';
 
 const badgeLabels: Record<Exclude<UiTaskBadge, 'idle'>, string> = {
   processing: '处理中…',
-  waiting_user: '等待补充/确认',
+  waiting_user: '待你补充',
   unable_to_recommend: '当前无法推荐',
-  execution_error: '执行异常',
+  execution_error: '导购中断',
 };
 
 export function WidgetHeader({ badge, started, onReset, onCollapse }: {
@@ -15,7 +15,7 @@ export function WidgetHeader({ badge, started, onReset, onCollapse }: {
   onCollapse: () => void;
 }) {
   return <header className="widget-header">
-    <div className="header-title"><span className="brand-mark"><Sparkles size={20} aria-hidden /></span><h2 id="widget-title">游戏本 AI 导购</h2></div>
+    <div className="header-title"><span className="brand-mark"><Sparkles size={20} aria-hidden /></span><h2 id="widget-title">AI 游戏本导购</h2></div>
     {started && badge !== 'idle' && <span className={'status-badge ' + badge} role="status" data-testid="task-status-badge">{badgeLabels[badge]}</span>}
     <div className="header-actions">
       {started && <button type="button" className="text-btn" data-testid="widget-reset-btn" onClick={onReset}><RotateCcw size={15} aria-hidden />重新开始</button>}
